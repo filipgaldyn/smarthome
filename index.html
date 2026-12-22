@@ -68,6 +68,7 @@ input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10
 <div class="key" id="key"></div>
 <div class="chart"><h3>Temperatura, °C</h3><svg id="ct" role="img" aria-label="Wykres temperatury"></svg><div class="tip" hidden></div></div>
 <div class="chart"><h3>Wilgotność, %</h3><svg id="ch" role="img" aria-label="Wykres wilgotności"></svg><div class="tip" hidden></div></div>
+<p class="sub" id="saved"></p>
 <details><summary>Dzienne minima i maksima</summary><table><thead><tr><th>Dzień</th><th>Czujnik</th><th>Temp. °C</th><th>Wilg. %</th></tr></thead><tbody id="days"></tbody></table></details>
 </section>
 </main>
@@ -105,7 +106,8 @@ const openDb = () => new Promise(r => { try {
 } catch { r(null); } });
 const put = list => { // rekord: {s,t,tn,tx,hn,hx}
   for (const p of list) { const m = data[p.s] ||= new Map(); m.set(p.t, p); }
-  if (idb && !demo) { const o = idb.transaction('p', 'readwrite').objectStore('p'); list.forEach(p => o.put(p)); }
+  return new Promise((ok, no) => { if (!idb || demo) return ok();
+    const tx = idb.transaction('p', 'readwrite'), o = tx.objectStore('p'); list.forEach(p => o.put(p)); tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); });
 };
 const loadAll = () => new Promise(r => { if (!idb) return r();
   const q = idb.transaction('p').objectStore('p').getAll();
@@ -143,7 +145,7 @@ function identify(dev, m, known) {
   const mk = () => { const c = [0, 1, 2].find(n => !sensors.some(x => x.c === n)) ?? 0;
     const s = { id: 's' + Date.now(), dev: dev.id, name: 'Czujnik ' + (sensors.length + 1), c, tl: 17, th: 26, hl: 35, hh: 60, idx: 0, sync: 0 };
     sensors.push(s); save(); setTimeout(() => openSet(s), 300); return s; };
-  const free = sensors.filter(x => !R(x).dev);
+  const free = sensors.filter(x => R(x).st !== 'on');
   if (!free.length) return mk();
   return new Promise(r => {
     $('wr').textContent = `Połączony czujnik pokazuje ${nf(m.t)} °C i ${m.h}%. Porównaj z ekranikami.`;
@@ -156,7 +158,7 @@ function identify(dev, m, known) {
 }
 async function run(s, dev) {
   const r = R(s); r.dev = dev; r.want = true;
-  if (!r.bound) { r.bound = dev; dev.addEventListener('gattserverdisconnected', () => { if (r.want && r.dev === dev) again(s); }); }
+  if (r.bound !== dev) { r.bound = dev; dev.addEventListener('gattserverdisconnected', () => { if (r.want && r.dev === dev) again(s); }); }
   await listen(s);
 }
 async function listen(s) {
@@ -174,6 +176,7 @@ async function again(s) {
   while (r.want && sensors.includes(s)) {
     r.n = (r.n || 0) + 1; r.st = 'lost'; draw();
     await sleep(Math.min(60000, 2000 * 2 ** r.n));
+    if (r.st === 'on') break; // w międzyczasie połączono ręcznie
     try { if (r.want) await listen(s); break; } catch {}
   }
   r.busy = false;
@@ -182,7 +185,7 @@ function onLive(s, m) {
   const r = R(s); Object.assign(r, m, { at: Date.now(), st: 'on' });
   Object.assign(s, { lt: m.t, lh: m.h, lm: m.mv, la: r.at }); save();
   const t = Math.floor(r.at / 60000) * 60000, o = data[s.id]?.get(t);
-  put([{ s: s.id, t, tn: Math.min(m.t, o?.tn ?? 99), tx: Math.max(m.t, o?.tx ?? -99), hn: Math.min(m.h, o?.hn ?? 100), hx: Math.max(m.h, o?.hx ?? 0) }]);
+  put([{ s: s.id, t, tn: Math.min(m.t, o?.tn ?? 99), tx: Math.max(m.t, o?.tx ?? -99), hn: Math.min(m.h, o?.hn ?? 100), hx: Math.max(m.h, o?.hx ?? 0) }]).catch(() => {});
   const a = alerts(s).join(); if (a && a !== r.la) navigator.vibrate?.([200, 100, 200]); r.la = a;
   drawRooms(); if (t !== r.lc) { r.lc = t; drawHist(); }
 }
@@ -193,17 +196,23 @@ async function history(s, svc) {
   const rg = await (await svc.getCharacteristic(RANGE)).readValue(), last = Math.max(rg.getUint32(0, true), rg.byteLength >= 8 ? rg.getUint32(4, true) : 0);
   let from = s.idx ? s.idx + 1 : 0; if (s.idx > last) from = 0; // po wymianie baterii licznik startuje od zera
   if (from) try { const b = new DataView(new ArrayBuffer(4)); b.setUint32(0, from, true); const c = await svc.getCharacteristic(START); await (c.writeValueWithResponse ? c.writeValueWithResponse(b) : c.writeValue(b)); } catch {}
-  const c = await svc.getCharacteristic(HIST), got = []; let seen = Date.now(), top = from ? s.idx : 0;
+  // Zapisujemy partiami w trakcie pobierania: po zerwaniu połączenia wznawiamy od ostatniej zapisanej godziny.
+  const c = await svc.getCharacteristic(HIST); let seen = Date.now(), top = from ? s.idx : 0, asc = true, n = 0, buf = [], chain = Promise.resolve(), bad = null;
+  const flush = () => { const part = buf, at = top, ok = asc; buf = []; if (!part.length) return;
+    chain = chain.then(() => put(part)).then(() => { if (ok && !bad) { s.idx = at; save(); } }).catch(e => { bad = e; }); };
   const f = e => { const v = e.target.value; if (v.byteLength < 14) return; seen = Date.now();
-    const p = parseHist(v), t = Math.round((p.ts * 1000 + off) / 300e3) * 300e3; top = Math.max(top, p.i);
-    if (t < Date.now() + HOUR && t > Date.now() - 730 * DAY && p.hx <= 100 && p.tx >= p.tn) got.push({ s: s.id, t, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx });
-    r.msg = `Pobieram historię: ${got.length} godz.`; if (got.length % 10 === 1) drawRooms(); };
-  c.addEventListener('characteristicvaluechanged', f); await c.startNotifications();
-  while (Date.now() - seen < 8000 && top < last && svc.device.gatt.connected) await sleep(300);
-  c.removeEventListener('characteristicvaluechanged', f); try { await c.stopNotifications(); } catch {}
-  if (got.length) put(got);
-  if (svc.device.gatt.connected) { s.idx = top; s.sync = Date.now(); }
-  save(); r.msg = ''; draw();
+    const p = parseHist(v); if (p.i < from) return;
+    if (p.i > top) top = p.i; else if (n) asc = false;
+    const t = Math.round((p.ts * 1000 + off) / 300e3) * 300e3; n++;
+    if (t < Date.now() + HOUR && t > Date.now() - 730 * DAY && p.hx <= 100 && p.tx >= p.tn) buf.push({ s: s.id, t, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx });
+    if (buf.length >= 24) flush();
+    r.msg = `Pobieram historię: ${n} godz.`; if (n % 10 === 1) drawRooms(); };
+  c.addEventListener('characteristicvaluechanged', f);
+  try { await c.startNotifications(); while (Date.now() - seen < 8000 && top < last && svc.device.gatt.connected) await sleep(300); }
+  finally { c.removeEventListener('characteristicvaluechanged', f); flush(); await chain; r.msg = ''; }
+  if (bad) throw bad;
+  if (svc.device.gatt.connected) { try { await c.stopNotifications(); } catch {} s.idx = top; if (top >= last - 1) s.sync = Date.now(); }
+  save(); draw();
 }
 
 /* ---------- Widok ---------- */
@@ -236,6 +245,7 @@ function drawHist() {
   const to = Date.now(), from = to - days * DAY, w = { 1: 1, 7: 3, 30: 12 }[days] * HOUR;
   const sr = sensors.map(s => ({ s, b: buckets(s, from, to, w) }));
   chart($('ct'), sr, 'tn', 'tx', from, to, w, 1, '°C'); chart($('ch'), sr, 'hn', 'hx', from, to, w, 0, '%');
+  $('saved').textContent = demo ? '' : 'Zapisane w tym telefonie: ' + sensors.filter(s => data[s.id]?.size).map(s => { let m = Infinity; for (const t of data[s.id].keys()) if (t < m) m = t; return `${s.name} od ${new Date(m).toLocaleDateString('pl-PL')}`; }).join(', ') + '.';
   const dd = new Map();
   for (const s of sensors) for (const p of (data[s.id] || new Map()).values()) { if (p.t < from) continue; const d = new Date(p.t); d.setHours(0, 0, 0, 0); const k = +d + s.id, b = dd.get(k);
     if (!b) dd.set(k, { d: +d, s, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx }); else { b.tn = Math.min(b.tn, p.tn); b.tx = Math.max(b.tx, p.tx); b.hn = Math.min(b.hn, p.hn); b.hx = Math.max(b.hx, p.hx); } }
