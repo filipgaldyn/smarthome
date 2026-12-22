@@ -78,7 +78,8 @@ input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10
 <label>Nazwa<input id="fn" maxlength="24" required></label>
 <div class="two"><label>Alert poniżej °C<input id="ftl" type="number" step="0.5" inputmode="decimal"></label><label>Alert powyżej °C<input id="fth" type="number" step="0.5" inputmode="decimal"></label>
 <label>Alert poniżej %<input id="fhl" type="number" inputmode="numeric"></label><label>Alert powyżej %<input id="fhh" type="number" inputmode="numeric"></label></div>
-<div class="row"><button>Zapisz</button><button class="q" type="button" id="sx">Anuluj</button><button class="q" type="button" id="sd">Usuń czujnik</button></div></form></dialog>
+<div class="row"><button>Zapisz</button><button class="q" type="button" id="sx">Anuluj</button><button class="q" type="button" id="sd">Usuń czujnik</button></div>
+<div class="row"><button class="q" type="button" id="sr">Pobierz historię od nowa</button></div><p class="sub" id="srt"></p></form></dialog>
 <dialog id="who"><h2>Który to czujnik?</h2><p id="wr"></p><div id="wb"></div></dialog>
 <script>
 {
@@ -143,12 +144,25 @@ async function probe(dev) {
   try { return await limit(got, 20000, 'brak pomiaru.'); } finally { c.removeEventListener('characteristicvaluechanged', f); }
 }
 // Oba czujniki nazywają się tak samo, a przeglądarka może zmienić ich identyfikator, więc w razie wątpliwości pytamy.
-function identify(dev, m, known) {
+async function same(dev, fp) {
+  const svc = await dev.gatt.getPrimaryService(SVC), c = await svc.getCharacteristic(HIST), st = await svc.getCharacteristic(START);
+  let ok; const res = new Promise(r => ok = r);
+  const f = e => { const v = e.target.value; if (v.byteLength < 14) return; const p = parseHist(v);
+    if (p.i === fp.i) ok(['ts', 'tx', 'tn', 'hx', 'hn'].every(k => p[k] === fp[k])); };
+  const b = new DataView(new ArrayBuffer(4)); b.setUint32(0, fp.i, true);
+  await (st.writeValueWithResponse ? st.writeValueWithResponse(b) : st.writeValue(b));
+  c.addEventListener('characteristicvaluechanged', f);
+  try { await c.startNotifications(); return await Promise.race([res, sleep(6000)]); }
+  finally { c.removeEventListener('characteristicvaluechanged', f); try { await c.stopNotifications(); } catch {} }
+}
+async function identify(dev, m, known) {
   const mk = () => { const c = [0, 1, 2].find(n => !sensors.some(x => x.c === n)) ?? 0;
     const s = { id: 's' + Date.now(), dev: dev.id, name: 'Czujnik ' + (sensors.length + 1), c, tl: 17, th: 26, hl: 35, hh: 60, idx: 0, sync: 0 };
     sensors.push(s); save(); setTimeout(() => openSet(s), 300); return s; };
   const free = sensors.filter(x => R(x).st !== 'on');
   if (!free.length) return mk();
+  // Najpierw rozpoznajemy czujnik po ostatnim zapamiętanym wpisie z jego historii. Pytamy dopiero, gdy się nie uda.
+  for (const x of free) if (x.fp) try { if (await same(dev, x.fp)) { x.dev = dev.id; save(); return x; } } catch {}
   return new Promise(r => {
     $('wr').textContent = `Połączony czujnik pokazuje ${nf(m.t)} °C i ${m.h}%. Porównaj z ekranikami.`;
     $('wb').innerHTML = free.map(s => `<button type="button" data-i="${esc(s.id)}">${esc(s.name)}</button>`).join('') + (sensors.length < 3 ? '<button type="button" class="q" data-i="new">To nowy czujnik</button>' : '');
@@ -171,7 +185,7 @@ async function listen(s) {
   const svc = await dev.gatt.getPrimaryService(SVC), c = await svc.getCharacteristic(LIVE);
   c.addEventListener('characteristicvaluechanged', e => onLive(s, parseLive(e.target.value)));
   await c.startNotifications();
-  r.st = 'on'; r.n = 0; r.ever = true; draw();
+  r.svc = svc; r.st = 'on'; r.n = 0; r.ever = true; draw();
   if (Date.now() - (s.sync || 0) > HOUR) try { await history(s, svc); } catch (e) { r.msg = 'Nie udało się pobrać historii.'; console.warn(e); draw(); }
 }
 // Zapamiętany czujnik trzeba czasem najpierw usłyszeć w eterze, zanim Android pozwoli się połączyć.
@@ -208,19 +222,26 @@ function onLive(s, m) {
   drawRooms(); if (t !== r.lc) { r.lc = t; drawHist(); }
 }
 // Czujnik zapisuje co godzinę minimum i maksimum. Czas liczymy względem jego zegara, bo ten bywa nieustawiony.
-async function history(s, svc) {
+async function history(s, svc) { const r = R(s); if (r.hist) return; r.hist = true; try { await fetchHist(s, svc); } finally { r.hist = false; } }
+async function refetch(s) {
+  const r = R(s); if (r.st !== 'on' || r.hist) return;
+  if (idb) await new Promise(ok => { const tx = idb.transaction('p', 'readwrite'); tx.objectStore('p').delete(IDBKeyRange.bound([s.id, 0], [s.id, Infinity])); tx.oncomplete = tx.onerror = ok; });
+  data[s.id] = new Map(); s.idx = 0; s.sync = 0; s.fp = null; save(); draw();
+  try { await history(s, r.svc); } catch (e) { r.msg = ''; say('Pobieranie historii przerwane. Dokończę po ponownym połączeniu.'); draw(); }
+}
+async function fetchHist(s, svc) {
   const r = R(s);
   const ck = await (await svc.getCharacteristic(CLOCK)).readValue(), off = Date.now() - ck.getUint32(0, true) * 1000;
   const rg = await (await svc.getCharacteristic(RANGE)).readValue(), last = Math.max(rg.getUint32(0, true), rg.byteLength >= 8 ? rg.getUint32(4, true) : 0);
   let from = s.idx ? s.idx + 1 : 0; if (s.idx > last) from = 0; // po wymianie baterii licznik startuje od zera
   if (from) try { const b = new DataView(new ArrayBuffer(4)); b.setUint32(0, from, true); const c = await svc.getCharacteristic(START); await (c.writeValueWithResponse ? c.writeValueWithResponse(b) : c.writeValue(b)); } catch {}
   // Zapisujemy partiami w trakcie pobierania: po zerwaniu połączenia wznawiamy od ostatniej zapisanej godziny.
-  const c = await svc.getCharacteristic(HIST); let seen = Date.now(), top = from ? s.idx : 0, asc = true, n = 0, buf = [], chain = Promise.resolve(), bad = null;
-  const flush = () => { const part = buf, at = top, ok = asc; buf = []; if (!part.length) return;
-    chain = chain.then(() => put(part)).then(() => { if (ok && !bad) { s.idx = at; save(); } }).catch(e => { bad = e; }); };
+  const c = await svc.getCharacteristic(HIST); let seen = Date.now(), top = from ? s.idx : 0, asc = true, n = 0, fp = null, buf = [], chain = Promise.resolve(), bad = null;
+  const flush = () => { const part = buf, at = top, ok = asc, mark = fp; buf = []; if (!part.length) return;
+    chain = chain.then(() => put(part)).then(() => { if (ok && !bad) { s.idx = at; s.fp = mark; save(); } }).catch(e => { bad = e; }); };
   const f = e => { const v = e.target.value; if (v.byteLength < 14) return; seen = Date.now();
     const p = parseHist(v); if (p.i < from) return;
-    if (p.i > top) top = p.i; else if (n) asc = false;
+    if (p.i > top || !fp) { top = Math.max(top, p.i); fp = p; } else if (n) asc = false;
     const t = Math.round((p.ts * 1000 + off) / 300e3) * 300e3; n++;
     if (t < Date.now() + HOUR && t > Date.now() - 730 * DAY && p.hx <= 100 && p.tx >= p.tn) buf.push({ s: s.id, t, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx });
     if (buf.length >= 24) flush();
@@ -229,7 +250,7 @@ async function history(s, svc) {
   try { await c.startNotifications(); while (Date.now() - seen < 8000 && top < last && svc.device.gatt.connected) await sleep(300); }
   finally { c.removeEventListener('characteristicvaluechanged', f); flush(); await chain; r.msg = ''; }
   if (bad) throw bad;
-  if (svc.device.gatt.connected) { try { await c.stopNotifications(); } catch {} s.idx = top; if (top >= last - 1) s.sync = Date.now(); }
+  if (svc.device.gatt.connected) { try { await c.stopNotifications(); } catch {} s.idx = top; if (fp) s.fp = fp; if (top >= last - 1) s.sync = Date.now(); }
   save(); draw();
 }
 
@@ -314,8 +335,11 @@ function startDemo() {
 /* ---------- Obsługa ---------- */
 let cur = null;
 const F = { ftl: 'tl', fth: 'th', fhl: 'hl', fhh: 'hh' };
-function openSet(s) { cur = s; $('fn').value = s.name; for (const k in F) $(k).value = s[F[k]] ?? ''; $('sd').textContent = 'Usuń czujnik'; $('set').showModal(); }
+function openSet(s) { cur = s; $('fn').value = s.name; for (const k in F) $(k).value = s[F[k]] ?? ''; $('sd').textContent = 'Usuń czujnik'; $('sr').textContent = 'Pobierz historię od nowa';
+  const can = R(s).st === 'on' && !R(s).hist; $('sr').disabled = !can; $('sr').style.opacity = can ? 1 : .4;
+  $('srt').textContent = can ? 'Przydaje się, gdy wykres pokazuje dane innego czujnika.' : R(s).hist ? 'Historia właśnie się pobiera.' : 'Pobranie historii od nowa wymaga połączenia z czujnikiem.'; $('set').showModal(); }
 $('sf').onsubmit = e => { e.preventDefault(); cur.name = $('fn').value.trim() || cur.name; for (const k in F) cur[F[k]] = $(k).value === '' ? null : +$(k).value; save(); $('set').close(); draw(); };
+$('sr').onclick = () => { if ($('sr').textContent !== 'Skasować wykres i pobrać?') return $('sr').textContent = 'Skasować wykres i pobrać?'; $('set').close(); refetch(cur); };
 $('sx').onclick = () => $('set').close();
 $('sd').onclick = () => { if ($('sd').textContent !== 'Usunąć z historią?') return $('sd').textContent = 'Usunąć z historią?';
   const s = cur, r = R(s); r.want = false; try { r.dev?.gatt.disconnect(); } catch {}
