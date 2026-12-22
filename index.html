@@ -63,7 +63,7 @@ input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10
 <main>
 <div id="note" role="status" hidden></div>
 <section id="rooms" aria-label="Czujniki"></section>
-<div class="tools" id="tools"><button class="q" id="wake" type="button" aria-pressed="false">Nie wygaszaj ekranu</button><button class="q" id="csv" type="button">Zapisz CSV</button></div>
+<div class="tools" id="tools"><button class="q" id="ref" type="button">Odśwież</button><button class="q" id="wake" type="button" aria-pressed="false">Nie wygaszaj ekranu</button><button class="q" id="csv" type="button">Zapisz CSV</button></div>
 <div id="bg" hidden><p class="sub" id="bgt"></p><button class="q" id="bgb" type="button">Ustawienia baterii</button></div>
 <section id="hist" hidden>
 <h2>Historia</h2>
@@ -149,7 +149,7 @@ async function pick(known) {
     if (!s) s = await identify(dev, first, known);
     if (!s) { dev.gatt.disconnect(); return showNote(); }
     showNote(); await run(s, dev);
-  } catch (e) { try { dev.gatt.disconnect(); } catch {} say(`Nie połączyłem się: ${e.message} Podejdź bliżej i zamknij aplikację Xiaomi, bo może zajmować czujnik.`); }
+  } catch (e) { if (s && R(s).dev === dev) again(s); else try { dev.gatt.disconnect(); } catch {} say(`Nie połączyłem się: ${e.message} Podejdź bliżej i zamknij aplikację Xiaomi, bo może zajmować czujnik.`); }
 }
 async function probe(dev) {
   if (!dev.gatt.connected) await limit(dev.gatt.connect(), 40000, 'czujnik nie odpowiada.');
@@ -223,11 +223,25 @@ async function again(s) {
   const r = R(s); if (r.busy) return; r.busy = true;
   while (r.want && sensors.includes(s)) {
     r.n = (r.n || 0) + 1; r.st = 'lost'; draw();
-    await sleep(Math.min(20000, 2000 * 2 ** r.n));
+    await Promise.race([sleep(Math.min(20000, 2000 * 2 ** r.n)), new Promise(ok => r.wake = ok)]); r.wake = null;
     if (r.st === 'on') break; // w międzyczasie połączono ręcznie
     try { if (r.want) await listen(s); break; } catch {}
   }
   r.busy = false;
+}
+// Ręczne odświeżenie: połączone czujniki dosyłają historię, rozłączone próbujemy od razu połączyć.
+let fresh = false;
+async function refresh() {
+  if (fresh || demo) return; fresh = true; $('ref').textContent = 'Odświeżam…'; const t0 = Date.now();
+  try {
+    await ingest(); auto(); let hand = false;
+    await Promise.all(sensors.map(async s => { const r = R(s);
+      if (r.st === 'on' && r.dev?.gatt.connected) { if (!r.hist) try { await history(s, r.svc); } catch { r.msg = ''; } }
+      else if (r.dev) { r.want = true; r.n = 0; r.wake ? r.wake() : again(s); }
+      else if (!BT?.getDevices) hand = true; }));
+    if (hand) say('Ta przeglądarka nie pamięta czujników. Dotknij „Połącz” przy każdym z nich.');
+    await sleep(Math.max(0, 700 - (Date.now() - t0)));
+  } finally { fresh = false; $('ref').textContent = 'Odśwież'; draw(); }
 }
 function onLive(s, m) {
   const r = R(s); Object.assign(r, m, { at: Date.now(), st: 'on' });
@@ -280,7 +294,7 @@ const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 
 function drawRooms() {
   $('rooms').innerHTML = sensors.map(s => {
     const r = R(s), t = r.t ?? s.lt, h = r.h ?? s.lh, mv = r.mv ?? s.lm, at = r.at ?? s.la, has = t !== undefined, a = alerts(s);
-    const st = r.msg || { on: 'Na żywo', link: 'Łączę…', lost: r.ever ? 'Utracono połączenie, ponawiam' : 'Szukam czujnika…', off: at ? 'Ostatni odczyt ' + ago(at) : 'Brak odczytu' }[r.st];
+    const st = r.msg || { on: 'Na żywo' + (r.at ? ', ' + new Date(r.at).toLocaleTimeString('pl-PL') : ''), link: 'Łączę…', lost: r.ever ? 'Utracono połączenie, ponawiam' : 'Szukam czujnika…', off: at ? 'Ostatni odczyt ' + ago(at) : 'Brak odczytu' }[r.st];
     return `<article class="room" style="background:var(--p${s.c})"><div class="top"><h2>${esc(s.name)}</h2><button type="button" data-set="${esc(s.id)}" aria-label="Ustawienia: ${esc(s.name)}">Ustawienia</button></div>
 <div class="nums"><span class="t">${has ? nf(t) : '–'}<small>°C</small></span><span class="h">${has ? h : '–'}<small>%</small></span></div>
 <p class="sub">${esc(st)}${has ? ` · punkt rosy ${nf(dew(t, h))} °C` : ''}${mv ? ` · bateria ok. ${batt(mv)}%` : ''}</p>
@@ -364,6 +378,10 @@ $('sd').onclick = () => { if ($('sd').textContent !== 'Usunąć z historią?') r
   if (idb && !demo) idb.transaction('p', 'readwrite').objectStore('p').delete(IDBKeyRange.bound([s.id, 0], [s.id, Infinity]));
   delete data[s.id]; delete rt[s.id]; sensors = sensors.filter(x => x !== s); save(); $('set').close(); showNote(); draw(); };
 $('add').onclick = () => pick();
+$('ref').onclick = refresh;
+if (NAT) { let y0 = null; // w aplikacji: pociągnięcie w dół na samej górze
+  addEventListener('touchstart', e => { y0 = scrollY <= 0 && e.touches.length === 1 && !document.querySelector('dialog[open]') ? e.touches[0].clientY : null; }, { passive: true });
+  addEventListener('touchend', e => { if (y0 !== null && scrollY <= 0 && e.changedTouches[0].clientY - y0 > 110) refresh(); y0 = null; }, { passive: true }); }
 $('rooms').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.set) openSet(sensors.find(s => s.id === b.dataset.set)); else if (b.dataset.go) pick(b.dataset.go); };
 $('seg').onclick = e => { if (e.target.dataset.d) { days = +e.target.dataset.d; back = 0; drawHist(); } };
 $('prev').onclick = () => { back++; drawHist(); }; $('next').onclick = () => { back = Math.max(0, back - 1); drawHist(); };
