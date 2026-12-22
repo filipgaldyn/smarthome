@@ -164,18 +164,34 @@ async function run(s, dev) {
 async function listen(s) {
   const r = R(s), dev = r.dev;
   r.st = 'link'; draw();
+  if (!dev.gatt.connected) await nearby(dev);
   if (!dev.gatt.connected) await limit(dev.gatt.connect(), 40000, 'czujnik nie odpowiada.');
   const svc = await dev.gatt.getPrimaryService(SVC), c = await svc.getCharacteristic(LIVE);
   c.addEventListener('characteristicvaluechanged', e => onLive(s, parseLive(e.target.value)));
   await c.startNotifications();
-  r.st = 'on'; r.n = 0; draw();
+  r.st = 'on'; r.n = 0; r.ever = true; draw();
   if (Date.now() - (s.sync || 0) > HOUR) try { await history(s, svc); } catch (e) { r.msg = 'Nie udało się pobrać historii.'; console.warn(e); draw(); }
+}
+// Zapamiętany czujnik trzeba czasem najpierw usłyszeć w eterze, zanim Android pozwoli się połączyć.
+async function nearby(dev) {
+  if (!dev.watchAdvertisements) return;
+  const stop = new AbortController(); let ok; const heard = new Promise(r => ok = r);
+  dev.addEventListener('advertisementreceived', ok, { once: true });
+  try { await dev.watchAdvertisements({ signal: stop.signal }); await Promise.race([heard, sleep(15000)]); } catch {}
+  dev.removeEventListener('advertisementreceived', ok); stop.abort();
+}
+async function auto() {
+  if (!BT?.getDevices) return;
+  let list = []; try { list = await BT.getDevices(); } catch { return; }
+  for (const d of list) { const s = sensors.find(x => x.dev === d.id); if (!s || R(s).dev) continue;
+    let ended = false; run(s, d).catch(() => again(s)).finally(() => ended = true);
+    for (let i = 0; i < 90 && !ended && R(s).st !== 'on' && R(s).st !== 'lost'; i++) await sleep(500); } // po kolei, nie oba naraz
 }
 async function again(s) {
   const r = R(s); if (r.busy) return; r.busy = true;
   while (r.want && sensors.includes(s)) {
     r.n = (r.n || 0) + 1; r.st = 'lost'; draw();
-    await sleep(Math.min(60000, 2000 * 2 ** r.n));
+    await sleep(Math.min(20000, 2000 * 2 ** r.n));
     if (r.st === 'on') break; // w międzyczasie połączono ręcznie
     try { if (r.want) await listen(s); break; } catch {}
   }
@@ -225,11 +241,11 @@ const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 
 function drawRooms() {
   $('rooms').innerHTML = sensors.map(s => {
     const r = R(s), t = r.t ?? s.lt, h = r.h ?? s.lh, mv = r.mv ?? s.lm, at = r.at ?? s.la, has = t !== undefined, a = alerts(s);
-    const st = r.msg || { on: 'Na żywo', link: 'Łączę…', lost: 'Utracono połączenie, ponawiam', off: at ? 'Ostatni odczyt ' + ago(at) : 'Brak odczytu' }[r.st];
+    const st = r.msg || { on: 'Na żywo', link: 'Łączę…', lost: r.ever ? 'Utracono połączenie, ponawiam' : 'Szukam czujnika…', off: at ? 'Ostatni odczyt ' + ago(at) : 'Brak odczytu' }[r.st];
     return `<article class="room" style="background:var(--p${s.c})"><div class="top"><h2>${esc(s.name)}</h2><button type="button" data-set="${esc(s.id)}" aria-label="Ustawienia: ${esc(s.name)}">Ustawienia</button></div>
 <div class="nums"><span class="t">${has ? nf(t) : '–'}<small>°C</small></span><span class="h">${has ? h : '–'}<small>%</small></span></div>
 <p class="sub">${esc(st)}${has ? ` · punkt rosy ${nf(dew(t, h))} °C` : ''}${mv ? ` · bateria ok. ${batt(mv)}%` : ''}</p>
-${a.length ? `<p class="alert">⚠ Uwaga: ${a.join(', ')}</p>` : ''}${r.st === 'off' && !demo ? `<button class="go" type="button" data-go="${esc(s.id)}">Połącz</button>` : ''}</article>`; }).join('');
+${a.length ? `<p class="alert">⚠ Uwaga: ${a.join(', ')}</p>` : ''}${(r.st === 'off' || r.st === 'lost') && !demo ? `<button class="go" type="button" data-go="${esc(s.id)}">Połącz</button>` : ''}</article>`; }).join('');
   $('tools').hidden = !sensors.length; $('add').hidden = sensors.length >= 3 && !demo;
 }
 function buckets(s, from, to, w) {
@@ -314,8 +330,7 @@ setInterval(drawRooms, 60000);
 (async () => {
   idb = await openDb(); await loadAll(); navigator.storage?.persist?.();
   if (!BT && !sensors.length) startDemo(); else { showNote(); draw(); }
-  // Nowsze Chrome pamięta zgodę: wtedy łączymy się bez pytania.
-  if (BT?.getDevices) try { for (const d of await BT.getDevices()) { const s = sensors.find(x => x.dev === d.id); if (s) run(s, d).catch(() => { const r = R(s); r.want = false; r.dev = null; r.st = 'off'; draw(); }); } } catch {}
+  auto(); // gdy Chrome pamięta zgodę, łączymy się bez pytania
 })();
 }
 </script>
