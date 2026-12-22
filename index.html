@@ -39,6 +39,7 @@ button.q{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px va
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 26px}.tools button{flex:1 1 auto}
 .seg{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:14px;margin:12px 0}
 .seg button{flex:1;background:transparent;color:var(--ink);padding:0 6px}.seg button[aria-pressed=true]{background:var(--card)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;font-weight:600;text-align:center}.nav button{font-size:20px;min-width:52px}.nav button:disabled{opacity:.3;cursor:default}
 .chart{background:var(--card);border-radius:18px;padding:14px 12px 8px;margin-bottom:10px;position:relative}
 .chart h3{margin:0 4px;font-size:16px}
 .chart svg{display:block;width:100%;height:200px;touch-action:pan-y;overflow:visible}
@@ -64,7 +65,8 @@ input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10
 <div class="tools" id="tools"><button class="q" id="wake" type="button" aria-pressed="false">Nie wygaszaj ekranu</button><button class="q" id="csv" type="button">Zapisz CSV</button></div>
 <section id="hist" hidden>
 <h2>Historia</h2>
-<div class="seg" id="seg"><button type="button" data-d="1">Doba</button><button type="button" data-d="7">Tydzień</button><button type="button" data-d="30">Miesiąc</button></div>
+<div class="seg" id="seg"><button type="button" data-d="1">Doba</button><button type="button" data-d="7">Tydzień</button><button type="button" data-d="30">Miesiąc</button><button type="button" data-d="365">Rok</button></div>
+<div class="nav"><button type="button" class="q" id="prev" aria-label="Wcześniejszy okres">←</button><span id="per" aria-live="polite"></span><button type="button" class="q" id="next" aria-label="Późniejszy okres">→</button></div>
 <div class="key" id="key"></div>
 <div class="chart"><h3>Temperatura, °C</h3><svg id="ct" role="img" aria-label="Wykres temperatury"></svg><div class="tip" hidden></div></div>
 <div class="chart"><h3>Wilgotność, %</h3><svg id="ch" role="img" aria-label="Wykres wilgotności"></svg><div class="tip" hidden></div></div>
@@ -96,7 +98,7 @@ const nf = (n, d = 1) => n.toLocaleString('pl-PL', { minimumFractionDigits: d, m
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const limit = (p, ms, msg) => Promise.race([p, sleep(ms).then(() => { throw new Error(msg); })]);
 const BT = navigator.bluetooth;
-let demo = false, sensors = [], data = {}, days = 1, idb = null;
+let demo = false, sensors = [], data = {}, days = 1, back = 0, idb = null;
 try { sensors = JSON.parse(localStorage.getItem('klimat.sensors') || '[]'); } catch {}
 const save = () => { if (!demo) try { localStorage.setItem('klimat.sensors', JSON.stringify(sensors)); } catch {} };
 const openDb = () => new Promise(r => { try {
@@ -258,12 +260,15 @@ function drawHist() {
   const any = sensors.some(s => data[s.id]?.size); $('hist').hidden = !any; if (!any) return;
   for (const b of $('seg').children) b.setAttribute('aria-pressed', +b.dataset.d === days);
   $('key').innerHTML = sensors.map(s => `<span><i style="background:var(--c${s.c})"></i>${esc(s.name)}</span>`).join('') + '<span>Pasmo: od minimum do maksimum</span>';
-  const to = Date.now(), from = to - days * DAY, w = { 1: 1, 7: 3, 30: 12 }[days] * HOUR;
+  const to = Date.now() - back * days * DAY, from = to - days * DAY, w = { 1: 1, 7: 3, 30: 12, 365: 72 }[days] * HOUR;
+  let old = Infinity; for (const s of sensors) for (const t of (data[s.id] || new Map()).keys()) if (t < old) old = t;
+  const df = (t, y) => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', ...(y && { year: 'numeric' }) });
+  $('per').textContent = `${df(from, days === 365)} – ${df(to, true)}`; $('prev').disabled = old >= from; $('next').disabled = !back;
   const sr = sensors.map(s => ({ s, b: buckets(s, from, to, w) }));
   chart($('ct'), sr, 'tn', 'tx', from, to, w, 1, '°C'); chart($('ch'), sr, 'hn', 'hx', from, to, w, 0, '%');
   $('saved').textContent = demo ? '' : 'Zapisane w tym telefonie: ' + sensors.filter(s => data[s.id]?.size).map(s => { let m = Infinity; for (const t of data[s.id].keys()) if (t < m) m = t; return `${s.name} od ${new Date(m).toLocaleDateString('pl-PL')}`; }).join(', ') + '.';
   const dd = new Map();
-  for (const s of sensors) for (const p of (data[s.id] || new Map()).values()) { if (p.t < from) continue; const d = new Date(p.t); d.setHours(0, 0, 0, 0); const k = +d + s.id, b = dd.get(k);
+  for (const s of sensors) for (const p of (data[s.id] || new Map()).values()) { if (p.t < from || p.t > to) continue; const d = new Date(p.t); d.setHours(0, 0, 0, 0); const k = +d + s.id, b = dd.get(k);
     if (!b) dd.set(k, { d: +d, s, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx }); else { b.tn = Math.min(b.tn, p.tn); b.tx = Math.max(b.tx, p.tx); b.hn = Math.min(b.hn, p.hn); b.hx = Math.max(b.hx, p.hx); } }
   $('days').innerHTML = [...dd.values()].sort((a, b) => b.d - a.d).map(x => `<tr><td>${new Date(x.d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })}</td><td>${esc(x.s.name)}</td><td>${nf(x.tn)}–${nf(x.tx)}</td><td>${x.hn}–${x.hx}</td></tr>`).join('');
 }
@@ -275,6 +280,7 @@ function chart(svg, sr, lo, hi, from, to, w, dec, unit) {
   const x = t => L + (t - from) / (to - from) * (W - L - Rr), y = v => T + (z - v) / (z - a) * (H - T - B), mid = b => Math.min(to, from + (b.k + .5) * w); let o = '';
   for (let v = a; v <= z; v += step) o += `<path d="M${L} ${y(v)}H${W - Rr}" stroke="var(--line)"/><text x="${L - 7}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
   const d = new Date(from), marks = []; if (days === 1) { d.setMinutes(0, 0, 0); while (+d <= to) { d.setHours(d.getHours() + 1); if (d.getHours() % 6 === 0 && +d <= to) marks.push([+d, d.getHours() + ':00']); } }
+  else if (days === 365) { d.setHours(0, 0, 0, 0); d.setDate(1); let n = 0; while (+d <= to) { d.setMonth(d.getMonth() + 1); if (+d <= to && n++ % 3 === 0) marks.push([+d, d.toLocaleDateString('pl-PL', { month: 'short', year: '2-digit' })]); } }
   else { d.setHours(0, 0, 0, 0); let n = 0; while (+d <= to) { d.setDate(d.getDate() + 1); if (+d <= to && n++ % (days === 7 ? 2 : 7) === 0) marks.push([+d, d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'numeric' })]); } }
   for (const [t, l] of marks) { const X = Math.min(W - 20, Math.max(L + 14, x(t))); o += `<text x="${X}" y="${H - 6}" text-anchor="middle">${l}</text>`; }
   for (const { s, b } of sr) { const runs = []; b.forEach((p, i) => { if (!i || p.k - b[i - 1].k > 2) runs.push([]); runs.at(-1).push(p); });
@@ -285,7 +291,7 @@ function chart(svg, sr, lo, hi, from, to, w, dec, unit) {
   const tip = svg.nextElementSibling, line = svg.querySelector('.x'), hide = () => { tip.hidden = true; line.setAttribute('visibility', 'hidden'); };
   svg.onpointerdown = svg.onpointermove = e => { const px = e.clientX - svg.getBoundingClientRect().left, t = from + (px - L) / (W - L - Rr) * (to - from), k = all.reduce((m, b) => Math.abs(mid(b) - t) < Math.abs(mid(m) - t) ? b : m), X = x(mid(k));
     line.setAttribute('transform', `translate(${X})`); line.setAttribute('visibility', 'visible');
-    tip.innerHTML = new Date(from + k.k * w).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + sr.map(({ s, b }) => { const p = b.find(q => q.k === k.k); return p ? `<br><i style="background:var(--c${s.c})"></i><b>${p[lo] === p[hi] ? nf(p[lo], dec) : nf(p[lo], dec) + '–' + nf(p[hi], dec)} ${unit}</b>${esc(s.name)}` : ''; }).join('');
+    tip.innerHTML = new Date(from + k.k * w).toLocaleString('pl-PL', { day: 'numeric', month: 'short', ...(w < DAY && { hour: '2-digit', minute: '2-digit' }) }) + sr.map(({ s, b }) => { const p = b.find(q => q.k === k.k); return p ? `<br><i style="background:var(--c${s.c})"></i><b>${p[lo] === p[hi] ? nf(p[lo], dec) : nf(p[lo], dec) + '–' + nf(p[hi], dec)} ${unit}</b>${esc(s.name)}` : ''; }).join('');
     tip.hidden = false; const tw = tip.offsetWidth; tip.style.left = Math.max(6, Math.min(W + 18 - tw, X < W / 2 ? X + 26 : X - tw - 2)) + 'px'; };
   svg.onpointerleave = svg.onpointercancel = hide; hide();
 }
@@ -300,7 +306,7 @@ function showNote() {
 function startDemo() {
   demo = true; const now = Date.now();
   sensors = [{ id: 'd0', name: 'Salon', c: 0, tl: 17, th: 26, hl: 35, hh: 60, lt: 21.4, lh: 43, lm: 2960, la: now }, { id: 'd1', name: 'Sypialnia', c: 1, tl: 17, th: 26, hl: 35, hh: 60, lt: 18.9, lh: 63, lm: 2840, la: now }];
-  data = {}; sensors.forEach((s, n) => { const l = []; for (let i = 0; i < 720; i++) { const t = now - i * HOUR, a = Math.sin((new Date(t).getHours() - 9) / 24 * 2 * Math.PI), z = Math.sin(i / 37 + n * 2), T = s.lt + a * (n ? 1.1 : .8) + z * .7, h = Math.round(s.lh - a * 3 + z * 4);
+  data = {}; sensors.forEach((s, n) => { const l = []; for (let i = 0; i < 9600; i++) { const t = now - i * HOUR, a = Math.sin((new Date(t).getHours() - 9) / 24 * 2 * Math.PI), z = Math.sin(i / 37 + n * 2), T = s.lt + a * (n ? 1.1 : .8) + z * .7, h = Math.round(s.lh - a * 3 + z * 4);
     l.push({ s: s.id, t, tn: Math.round(T * 10 - 3) / 10, tx: Math.round(T * 10 + 3) / 10, hn: h - 1, hx: h + 1 }); } put(l); });
   showNote(); draw();
 }
@@ -317,7 +323,8 @@ $('sd').onclick = () => { if ($('sd').textContent !== 'Usunąć z historią?') r
   delete data[s.id]; delete rt[s.id]; sensors = sensors.filter(x => x !== s); save(); $('set').close(); showNote(); draw(); };
 $('add').onclick = () => pick();
 $('rooms').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.set) openSet(sensors.find(s => s.id === b.dataset.set)); else if (b.dataset.go) pick(b.dataset.go); };
-$('seg').onclick = e => { if (e.target.dataset.d) { days = +e.target.dataset.d; drawHist(); } };
+$('seg').onclick = e => { if (e.target.dataset.d) { days = +e.target.dataset.d; back = 0; drawHist(); } };
+$('prev').onclick = () => { back++; drawHist(); }; $('next').onclick = () => { back = Math.max(0, back - 1); drawHist(); };
 $('csv').onclick = () => { const rows = ['czas;czujnik;temp_min;temp_max;wilg_min;wilg_max'];
   for (const s of sensors) for (const p of [...(data[s.id] || new Map()).values()].sort((a, b) => a.t - b.t)) rows.push([new Date(p.t).toLocaleString('sv-SE'), '"' + s.name.replace(/"/g, '""') + '"', nf(p.tn), nf(p.tx), p.hn, p.hx].join(';'));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' })); a.download = 'klimat.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
