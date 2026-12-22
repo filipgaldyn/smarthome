@@ -4,12 +4,14 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.appwidget.AppWidgetManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -178,7 +180,14 @@ public final class MainActivity extends Activity {
 
     private final class Bridge {
         @JavascriptInterface public void call(int id, String m, String args) { main.post(() -> { try { run(id, m, new JSONArray(args)); } catch (JSONException | RuntimeException e) { reply(id, false, String.valueOf(e.getMessage())); } }); }
-        @JavascriptInterface public void setSensors(String json) { Store.prefs(MainActivity.this).edit().putString("sensors", json).apply(); }
+        @JavascriptInterface public void setSensors(String json) { Store.prefs(MainActivity.this).edit().putString("sensors", json).apply(); Widget.refresh(MainActivity.this); }
+        @JavascriptInterface public void setOptions(String json) { Store.prefs(MainActivity.this).edit().putString("options", json).apply(); }
+        @JavascriptInterface public void latest(String mac, double t, int h, double at) { Store.setLatest(MainActivity.this, mac, t, h, (long) at); Widget.refresh(MainActivity.this); }
+        @JavascriptInterface public void addWidget() { main.post(() -> {
+            AppWidgetManager m = AppWidgetManager.getInstance(MainActivity.this);
+            if (m == null || !m.isRequestPinAppWidgetSupported() || !m.requestPinAppWidget(new ComponentName(MainActivity.this, Widget.class), null, null))
+                Toast.makeText(MainActivity.this, "Przytrzymaj palec na ekranie głównym i wybierz Widżety", Toast.LENGTH_LONG).show();
+        }); }
         @JavascriptInterface public String readings() { return Store.array(MainActivity.this, "readings").toString(); }
         @JavascriptInterface public void clearReadings(double upTo) { Store.clearReadings(MainActivity.this, (long) upTo); }
         @JavascriptInterface public double lastCheck() { return Store.prefs(MainActivity.this).getLong("last", 0); }

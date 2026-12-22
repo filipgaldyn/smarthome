@@ -13,6 +13,7 @@ import android.bluetooth.BluetoothManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -20,8 +21,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Calendar;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -90,31 +90,39 @@ public final class CheckJob extends JobService {
     }
 
     private void save(String mac, Store.Reading r) {
+        SharedPreferences prefs = Store.prefs(this);
+        long before = prefs.getLong("read:" + mac, 0);
         Store.addReading(this, mac, r);
-        Store.prefs(this).edit().putLong("last", r.at).apply();
+        Store.setLatest(this, mac, r.temp, r.hum, r.at);
+        prefs.edit().putLong("last", r.at).putLong("read:" + mac, r.at).apply();
+        Widget.refresh(this);
         JSONObject s = Store.sensor(this, mac);
         if (s == null) return;
 
-        String key = "alert:" + mac, before = Store.prefs(this).getString(key, "");
-        List<String> now = new ArrayList<>();
-        // aktywny alert gaśnie dopiero z zapasem, żeby nie skakał na granicy progu
-        check(now, before, "za zimno", !s.isNull("tl") && s.has("tl"), s.optDouble("tl") - r.temp, 0.3);
-        check(now, before, "za ciepło", !s.isNull("th") && s.has("th"), r.temp - s.optDouble("th"), 0.3);
-        check(now, before, "za sucho", !s.isNull("hl") && s.has("hl"), s.optDouble("hl") - r.hum, 2);
-        check(now, before, "za wilgotno", !s.isNull("hh") && s.has("hh"), r.hum - s.optDouble("hh"), 2);
-        check(now, before, "słaba bateria", r.mv > 0, 2250 - r.mv, 100);
+        Alerts.Input in = new Alerts.Input();
+        in.tl = s.optDouble("tl"); in.th = s.optDouble("th"); in.hl = s.optDouble("hl"); in.hh = s.optDouble("hh");
+        in.temp = r.temp; in.hum = r.hum; in.mv = r.mv; in.wall = wall(prefs, mac, s, r);
+        JSONObject o = Store.object(this, "options");
+        Calendar c = Calendar.getInstance();
+        boolean quiet = Alerts.quiet(c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE), o.optInt("q0", 22 * 60), o.optInt("q1", 7 * 60));
+        Alerts a = new Alerts(prefs.getString("rules:" + mac, ""), in, r.at, before, o.optInt("hold", 60) * 60_000L, quiet);
+        prefs.edit().putString("rules:" + mac, a.state).apply();
 
-        boolean fresh = false;
-        for (String a : now) if (!before.contains(a)) fresh = true;
-        Store.prefs(this).edit().putString(key, String.join(", ", now)).apply();
         NotificationManager nm = getSystemService(NotificationManager.class);
-        if (now.isEmpty()) nm.cancel(mac, 1);
-        else if (fresh) notify(nm, mac, s.optString("name", "Czujnik") + ": " + String.join(", ", now),
+        if (a.due.isEmpty()) nm.cancel(mac, 1);
+        else if (a.notify) notify(nm, mac, s.optString("name", "Czujnik") + ": " + String.join(", ", a.due),
                 String.format(new Locale("pl"), "Teraz %.1f °C i %d%%", r.temp, r.hum));
     }
 
-    private static void check(List<String> out, String before, String name, boolean set, double over, double margin) {
-        if (set && over > (before.contains(name) ? -margin : 0)) out.add(name);
+    /** Średnią z 7 dni liczy strona z pełnej historii, a w tle tylko ją przesuwamy. */
+    private static double wall(SharedPreferences prefs, String mac, JSONObject s, Store.Reading r) {
+        double mean = s.optDouble("wall");
+        long at = s.optLong("wat");
+        if (Double.isNaN(mean)) return mean;
+        if (prefs.getLong("wallAt:" + mac, 0) > at) { at = prefs.getLong("wallAt:" + mac, 0); mean = prefs.getFloat("wall:" + mac, (float) mean); }
+        mean = Alerts.drift(mean, Alerts.wall(r.temp, r.hum, s.optDouble("drop", 4)), Math.max(0, r.at - at));
+        prefs.edit().putFloat("wall:" + mac, (float) mean).putLong("wallAt:" + mac, r.at).apply();
+        return mean;
     }
 
     private void notify(NotificationManager nm, String mac, String title, String text) {

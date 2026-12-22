@@ -1,2 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><color name="iconbg">#257de0</color></resources>
+<resources>
+    <color name="iconbg">#257de0</color>
+    <color name="ink">#16201f</color><color name="p0">#cfe3fb</color><color name="p1">#fdd6c1</color><color name="p2">#c3eee4</color>
+    <string name="widget">Ostatnie odczyty z czujników</string>
+</resources>

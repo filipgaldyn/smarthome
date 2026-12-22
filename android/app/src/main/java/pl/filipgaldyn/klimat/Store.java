@@ -23,6 +23,18 @@ final class Store {
         return null;
     }
 
+    static JSONObject object(Context c, String key) {
+        try { return new JSONObject(prefs(c).getString(key, "{}")); } catch (JSONException e) { return new JSONObject(); }
+    }
+
+    static JSONObject latest(Context c, String mac) { JSONObject o = object(c, "latest:" + mac); return o.has("at") ? o : null; }
+
+    static void setLatest(Context c, String mac, double t, int h, long at) {
+        JSONObject was = latest(c, mac);
+        if (was != null && was.optLong("at") > at) return;
+        try { prefs(c).edit().putString("latest:" + mac, new JSONObject().put("t", t).put("h", h).put("at", at).toString()).apply(); } catch (JSONException ignored) { }
+    }
+
     static synchronized void addReading(Context c, String mac, Reading r) {
         try {
             JSONArray old = array(c, "readings"), out = new JSONArray();

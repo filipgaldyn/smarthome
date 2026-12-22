@@ -36,10 +36,10 @@ button.q{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px va
 .sub{font-size:14px;margin:4px 0 0}
 .alert{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--card);color:var(--bad);font-weight:600;font-size:15px}
 .room .go{margin-top:12px;width:100%}
-#bg{margin:-14px 0 26px}#bg button{margin-top:8px;width:100%}
+#bg{margin:-14px 0 26px}#bg .row{margin-top:8px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 26px}.tools button{flex:1 1 auto}
 .seg{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:14px;margin:12px 0}
-.seg button{flex:1;background:transparent;color:var(--ink);padding:0 6px}.seg button[aria-pressed=true]{background:var(--card)}
+.seg button{flex:1 1 auto;background:transparent;color:var(--ink);padding:0 4px;font-size:15px}.seg button[aria-pressed=true]{background:var(--card)}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;font-weight:600;text-align:center}.nav button{font-size:20px;min-width:52px}.nav button:disabled{opacity:.3;cursor:default}
 .chart{background:var(--card);border-radius:18px;padding:14px 12px 8px;margin-bottom:10px;position:relative}
 .chart h3{margin:0 4px;font-size:16px}
@@ -52,7 +52,7 @@ details{margin:14px 0 40px}summary{min-height:44px;display:flex;align-items:cent
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line)}
 dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 24px))}dialog::backdrop{background:#0009}
 label{display:block;font-size:14px;font-weight:600;margin-top:12px}
-input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10px;background:transparent;padding:0 12px;font-size:16px;font-weight:400;margin-top:4px}
+input,select{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10px;background:transparent;padding:0 12px;font-size:16px;font-weight:400;margin-top:4px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.row button{flex:1 1 auto}
 #who button{display:block;width:100%;margin-top:8px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -64,10 +64,10 @@ input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10
 <div id="note" role="status" hidden></div>
 <section id="rooms" aria-label="Czujniki"></section>
 <div class="tools" id="tools"><button class="q" id="ref" type="button">Odśwież</button><button class="q" id="wake" type="button" aria-pressed="false">Nie wygaszaj ekranu</button><button class="q" id="csv" type="button">Zapisz CSV</button></div>
-<div id="bg" hidden><p class="sub" id="bgt"></p><button class="q" id="bgb" type="button">Ustawienia baterii</button></div>
+<div id="bg" hidden><p class="sub" id="bgt"></p><div class="row"><button class="q" id="bgo" type="button">Powiadomienia</button><button class="q" id="bgw" type="button">Dodaj widżet</button><button class="q" id="bgb" type="button">Ustawienia baterii</button></div></div>
 <section id="hist" hidden>
 <h2>Historia</h2>
-<div class="seg" id="seg"><button type="button" data-d="1">Doba</button><button type="button" data-d="7">Tydzień</button><button type="button" data-d="30">Miesiąc</button><button type="button" data-d="365">Rok</button></div>
+<div class="seg" id="seg"><button type="button" data-h="1">1 h</button><button type="button" data-h="4">4 h</button><button type="button" data-d="1">Doba</button><button type="button" data-d="7" aria-label="Tydzień">Tydz.</button><button type="button" data-d="30" aria-label="Miesiąc">Mies.</button><button type="button" data-d="365">Rok</button></div>
 <div class="nav"><button type="button" class="q" id="prev" aria-label="Wcześniejszy okres">←</button><span id="per" aria-live="polite"></span><button type="button" class="q" id="next" aria-label="Późniejszy okres">→</button></div>
 <div class="key" id="key"></div>
 <div class="chart"><h3>Temperatura, °C</h3><svg id="ct" role="img" aria-label="Wykres temperatury"></svg><div class="tip" hidden></div></div>
@@ -80,8 +80,14 @@ input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10
 <label>Nazwa<input id="fn" maxlength="24" required></label>
 <div class="two"><label>Alert poniżej °C<input id="ftl" type="number" step="0.5" inputmode="decimal"></label><label>Alert powyżej °C<input id="fth" type="number" step="0.5" inputmode="decimal"></label>
 <label>Alert poniżej %<input id="fhl" type="number" inputmode="numeric"></label><label>Alert powyżej %<input id="fhh" type="number" inputmode="numeric"></label></div>
+<label>Najzimniejsze miejsce ściany: o ile °C chłodniejsze od powietrza<input id="fdr" type="number" min="0" max="15" step="0.5" inputmode="decimal"></label><p class="sub">Do szacowania ryzyka pleśni. Zwykle 3–5 °C, w zimnym narożniku lub za szafą więcej. Najlepiej zmierz termometrem w chłodny dzień.</p>
 <div class="row"><button>Zapisz</button><button class="q" type="button" id="sx">Anuluj</button><button class="q" type="button" id="sd">Usuń czujnik</button></div>
 <div class="row"><button class="q" type="button" id="sr">Pobierz historię od nowa</button></div><p class="sub" id="srt"></p></form></dialog>
+<dialog id="opt"><form id="of"><h2>Powiadomienia</h2>
+<label>Powiadom, gdy przekroczenie trwa<select id="oh"><option value="0">od razu</option><option value="30">pół godziny</option><option value="60">godzinę</option><option value="120">2 godziny</option><option value="240">4 godziny</option></select></label>
+<div class="two"><label>Cisza od<input id="o0" type="time"></label><label>Cisza do<input id="o1" type="time"></label></div>
+<p class="sub">W czasie ciszy nic nie przychodzi. Jeśli problem potrwa do jej końca, powiadomienie przyjdzie potem. Puste pola wyłączają ciszę. Progi ustawisz osobno dla każdego czujnika.</p>
+<div class="row"><button>Zapisz</button><button class="q" type="button" id="ox">Anuluj</button></div></form></dialog>
 <dialog id="who"><h2>Który to czujnik?</h2><p id="wr"></p><div id="wb"></div></dialog>
 <script>
 {
@@ -94,6 +100,20 @@ const parseHist = v => ({ i: v.getUint32(0, true), ts: v.getUint32(4, true), tx:
 const batt = mv => Math.max(0, Math.min(100, Math.round((mv - 2100) / 10)));
 const dew = (t, h) => { const g = Math.log(h / 100) + 17.62 * t / (243.12 + t); return 243.12 * g / (17.62 - g); };
 
+// Ryzyko pleśni: średnia z 7 dni wilgotności przy najzimniejszym miejscu ściany. Około 80% uznaje się za próg wzrostu pleśni.
+const svp = t => 6.112 * Math.exp(17.62 * t / (243.12 + t));
+const wallRh = (t, h, drop) => Math.min(100, h * svp(t) / svp(t - drop));
+const NEED = 72; // tyle godzin danych potrzeba do oceny
+const mcache = new Map();
+function mould(s) {
+  const now = Date.now(), old = mcache.get(s.id), drop = s.drop ?? 4; if (old && now - old.at < 600e3 && old.drop === drop) return old;
+  const hrs = new Map();
+  for (const p of (data[s.id] || new Map()).values()) if (p.t > now - 7 * DAY && p.t <= now + HOUR) { const k = Math.floor(p.t / HOUR), b = hrs.get(k) || [0, 0], v = wallRh((p.tn + p.tx) / 2, (p.hn + p.hx) / 2, drop); b[0] += v; b[1]++; hrs.set(k, b); }
+  let sum = 0; for (const [v, n] of hrs.values()) sum += v / n;
+  const m = { at: now, drop, n: hrs.size, ok: hrs.size >= NEED, v: hrs.size ? sum / hrs.size : 0 }; m.lvl = !m.ok ? null : Math.round(m.v) >= 80 ? 2 : Math.round(m.v) >= 70 ? 1 : 0;
+  mcache.set(s.id, m); return m;
+}
+
 /* ---------- Pamięć ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -105,7 +125,7 @@ let demo = false, sensors = [], data = {}, days = 1, back = 0, idb = null;
 try { sensors = JSON.parse(localStorage.getItem('klimat.sensors') || '[]'); } catch {}
 const save = () => { if (demo) return; try { localStorage.setItem('klimat.sensors', JSON.stringify(sensors)); } catch {} tell(); };
 let told = '';
-const tell = () => { if (!NAT) return; const j = JSON.stringify(sensors.map(({ dev, name, tl, th, hl, hh }) => ({ dev, name, tl, th, hl, hh }))); if (j !== told) NAT.setSensors(told = j); };
+const tell = () => { if (!NAT) return; const j = JSON.stringify(sensors.map(s => { const m = mould(s); return { dev: s.dev, name: s.name, c: s.c, tl: s.tl, th: s.th, hl: s.hl, hh: s.hh, drop: s.drop ?? 4, ...(m.ok && { wall: Math.round(m.v * 10) / 10, wat: m.at }) }; })); if (j !== told) NAT.setSensors(told = j); };
 const openDb = () => new Promise(r => { try {
   const q = indexedDB.open('klimat', 1);
   q.onupgradeneeded = () => q.result.createObjectStore('p', { keyPath: ['s', 't'] });
@@ -248,15 +268,15 @@ function onLive(s, m) {
   Object.assign(s, { lt: m.t, lh: m.h, lm: m.mv, la: r.at }); save();
   const t = Math.floor(r.at / 60000) * 60000, o = data[s.id]?.get(t);
   put([{ s: s.id, t, tn: Math.min(m.t, o?.tn ?? 99), tx: Math.max(m.t, o?.tx ?? -99), hn: Math.min(m.h, o?.hn ?? 100), hx: Math.max(m.h, o?.hx ?? 0) }]).catch(() => {});
-  const a = alerts(s).join(); if (a && a !== r.la) navigator.vibrate?.([200, 100, 200]); r.la = a;
-  drawRooms(); if (t !== r.lc) { r.lc = t; drawHist(); }
+  const a = alerts(s).join(); if (!NAT && a && a !== r.la) navigator.vibrate?.([200, 100, 200]); r.la = a;
+  drawRooms(); if (t !== r.lc) { r.lc = t; drawHist(); NAT?.latest(s.dev, m.t, m.h, r.at); }
 }
 // Czujnik zapisuje co godzinę minimum i maksimum. Czas liczymy względem jego zegara, bo ten bywa nieustawiony.
 async function history(s, svc) { const r = R(s); if (r.hist) return; r.hist = true; try { await fetchHist(s, svc); } finally { r.hist = false; } }
 async function refetch(s) {
   const r = R(s); if (r.st !== 'on' || r.hist) return;
   if (idb) await new Promise(ok => { const tx = idb.transaction('p', 'readwrite'); tx.objectStore('p').delete(IDBKeyRange.bound([s.id, 0], [s.id, Infinity])); tx.oncomplete = tx.onerror = ok; });
-  data[s.id] = new Map(); s.idx = 0; s.sync = 0; s.fp = null; save(); draw();
+  data[s.id] = new Map(); mcache.delete(s.id); s.idx = 0; s.sync = 0; s.fp = null; save(); draw();
   try { await history(s, r.svc); } catch (e) { r.msg = ''; say('Pobieranie historii przerwane. Dokończę po ponownym połączeniu.'); draw(); }
 }
 async function fetchHist(s, svc) {
@@ -273,13 +293,13 @@ async function fetchHist(s, svc) {
     const p = parseHist(v); if (p.i < from) return;
     if (p.i > top || !fp) { top = Math.max(top, p.i); fp = p; } else if (n) asc = false;
     const t = Math.round((p.ts * 1000 + off) / 300e3) * 300e3; n++;
-    if (t < Date.now() + HOUR && t > Date.now() - 730 * DAY && p.hx <= 100 && p.tx >= p.tn) buf.push({ s: s.id, t, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx });
+    if (t < Date.now() + HOUR && t > Date.now() - 730 * DAY && p.hx <= 100 && p.tx >= p.tn) buf.push({ s: s.id, t, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx, hr: 1 });
     if (buf.length >= 24) flush();
     r.msg = `Pobieram historię: ${n} godz.`; if (n % 10 === 1) drawRooms(); };
   c.addEventListener('characteristicvaluechanged', f);
   try { await c.startNotifications(); while (Date.now() - seen < 8000 && top < last && svc.device.gatt.connected) await sleep(300); }
   finally { c.removeEventListener('characteristicvaluechanged', f); flush(); await chain; r.msg = ''; }
-  if (bad) throw bad;
+  mcache.delete(s.id); if (bad) throw bad;
   if (svc.device.gatt.connected) { try { await c.stopNotifications(); } catch {} s.idx = top; if (fp) s.fp = fp; if (top >= last - 1) s.sync = Date.now(); }
   save(); draw();
 }
@@ -294,29 +314,36 @@ const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 
 function drawRooms() {
   $('rooms').innerHTML = sensors.map(s => {
     const r = R(s), t = r.t ?? s.lt, h = r.h ?? s.lh, mv = r.mv ?? s.lm, at = r.at ?? s.la, has = t !== undefined, a = alerts(s);
+    const m = mould(s);
     const st = r.msg || { on: 'Na żywo' + (r.at ? ', ' + new Date(r.at).toLocaleTimeString('pl-PL') : ''), link: 'Łączę…', lost: r.ever ? 'Utracono połączenie, ponawiam' : 'Szukam czujnika…', off: at ? 'Ostatni odczyt ' + ago(at) : 'Brak odczytu' }[r.st];
     return `<article class="room" style="background:var(--p${s.c})"><div class="top"><h2>${esc(s.name)}</h2><button type="button" data-set="${esc(s.id)}" aria-label="Ustawienia: ${esc(s.name)}">Ustawienia</button></div>
 <div class="nums"><span class="t">${has ? nf(t) : '–'}<small>°C</small></span><span class="h">${has ? h : '–'}<small>%</small></span></div>
 <p class="sub">${esc(st)}${has ? ` · punkt rosy ${nf(dew(t, h))} °C` : ''}${mv ? ` · bateria ok. ${batt(mv)}%` : ''}</p>
+${m.lvl === 2 ? `<p class="alert">⚠ Wysokie ryzyko pleśni: ok. ${Math.round(m.v)}% przy zimnej ścianie</p>` : `<p class="sub">Ryzyko pleśni: ${m.ok ? `${m.lvl ? 'podwyższone' : 'niskie'}, ok. ${Math.round(m.v)}% przy zimnej ścianie` : `za mało danych (${m.n} z ${NEED} godz.)`}</p>`}
 ${a.length ? `<p class="alert">⚠ Uwaga: ${a.join(', ')}</p>` : ''}${(r.st === 'off' || r.st === 'lost') && !demo ? `<button class="go" type="button" data-go="${esc(s.id)}">Połącz</button>` : ''}</article>`; }).join('');
   if (NAT) { const last = NAT.lastCheck(); $('bg').hidden = !sensors.length;
     $('bgt').textContent = `Sprawdzanie w tle co ok. 30 min. ${last ? 'Ostatni odczyt ' + ago(last) + '.' : 'Jeszcze się nie odbyło.'} Wersja ${NAT.version()}`; }
   $('tools').hidden = !sensors.length; $('add').hidden = sensors.length >= 3 && !demo;
 }
 function buckets(s, from, to, w) {
-  const m = new Map();
-  for (const p of (data[s.id] || new Map()).values()) if (p.t >= from && p.t <= to) { const k = Math.floor((p.t - from) / w), b = m.get(k);
+  const m = new Map(); let l = [...(data[s.id] || new Map()).values()].filter(p => p.t >= from - HOUR && p.t <= to);
+  if (w < HOUR) { // godzinowe min/max z pamięci czujnika tylko tam, gdzie nie ma dokładnych odczytów
+    const wide = p => p.hr || p.tx - p.tn > .25 || p.hx - p.hn > 2, exact = l.filter(p => !wide(p));
+    l = l.filter(p => !wide(p) || !exact.some(q => q.t > p.t - HOUR && q.t < p.t + 600e3)); }
+  for (const p of l) if (p.t >= from) { const k = Math.floor((p.t - from) / w), b = m.get(k);
     if (!b) m.set(k, { k, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx }); else { b.tn = Math.min(b.tn, p.tn); b.tx = Math.max(b.tx, p.tx); b.hn = Math.min(b.hn, p.hn); b.hx = Math.max(b.hx, p.hx); } }
   return [...m.values()].sort((a, b) => a.k - b.k);
 }
+const span = b => b.dataset.h ? b.dataset.h / 24 : +b.dataset.d;
 function drawHist() {
   const any = sensors.some(s => data[s.id]?.size); $('hist').hidden = !any; if (!any) return;
-  for (const b of $('seg').children) b.setAttribute('aria-pressed', +b.dataset.d === days);
+  for (const b of $('seg').children) b.setAttribute('aria-pressed', span(b) === days);
   $('key').innerHTML = sensors.map(s => `<span><i style="background:var(--c${s.c})"></i>${esc(s.name)}</span>`).join('') + '<span>Pasmo: od minimum do maksimum</span>';
-  const to = Date.now() - back * days * DAY, from = to - days * DAY, w = { 1: 1, 7: 3, 30: 12, 365: 72 }[days] * HOUR;
+  const to = Date.now() - back * days * DAY, from = to - days * DAY, w = days < .1 ? 60e3 : days < 1 ? 300e3 : { 1: 1, 7: 3, 30: 12, 365: 72 }[days] * HOUR;
   let old = Infinity; for (const s of sensors) for (const t of (data[s.id] || new Map()).keys()) if (t < old) old = t;
   const df = (t, y) => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', ...(y && { year: 'numeric' }) });
-  $('per').textContent = `${df(from, days === 365)} – ${df(to, true)}`; $('prev').disabled = old >= from; $('next').disabled = !back;
+  const hh = t => new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+  $('per').textContent = days < 1 ? `${df(to)}, ${hh(from)}–${hh(to)}` : `${df(from, days === 365)} – ${df(to, true)}`; $('prev').disabled = old >= from; $('next').disabled = !back;
   const sr = sensors.map(s => ({ s, b: buckets(s, from, to, w) }));
   chart($('ct'), sr, 'tn', 'tx', from, to, w, 1, '°C'); chart($('ch'), sr, 'hn', 'hx', from, to, w, 0, '%');
   $('saved').textContent = demo ? '' : 'Zapisane w tym telefonie: ' + sensors.filter(s => data[s.id]?.size).map(s => { let m = Infinity; for (const t of data[s.id].keys()) if (t < m) m = t; return `${s.name} od ${new Date(m).toLocaleDateString('pl-PL')}`; }).join(', ') + '.';
@@ -327,16 +354,17 @@ function drawHist() {
 }
 function chart(svg, sr, lo, hi, from, to, w, dec, unit) {
   const W = svg.clientWidth || 340, H = 200, L = 34, Rr = 8, T = 12, B = 26, all = sr.flatMap(x => x.b);
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); if (!all.length) { svg.innerHTML = `<text x="${L}" y="90">Brak danych w tym okresie</text>`; svg.onpointermove = svg.onpointerdown = null; return; }
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); if (!all.length) { svg.innerHTML = `<text x="${L}" y="90">Brak odczytów w tym okresie</text>`; svg.onpointermove = svg.onpointerdown = null; return; }
   let a = Math.min(...all.map(b => b[lo])), z = Math.max(...all.map(b => b[hi])); const step = [1, 2, 5, 10, 20].find(q => (z - a) / q <= 4) || 25;
   a = Math.floor(a / step) * step; z = Math.ceil(z / step) * step; if (a === z) z += step;
   const x = t => L + (t - from) / (to - from) * (W - L - Rr), y = v => T + (z - v) / (z - a) * (H - T - B), mid = b => Math.min(to, from + (b.k + .5) * w); let o = '';
   for (let v = a; v <= z; v += step) o += `<path d="M${L} ${y(v)}H${W - Rr}" stroke="var(--line)"/><text x="${L - 7}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
-  const d = new Date(from), marks = []; if (days === 1) { d.setMinutes(0, 0, 0); while (+d <= to) { d.setHours(d.getHours() + 1); if (d.getHours() % 6 === 0 && +d <= to) marks.push([+d, d.getHours() + ':00']); } }
+  const d = new Date(from), marks = []; if (days < 1) { const q = days < .1 ? 900e3 : HOUR; for (let t = Math.ceil(from / q) * q; t <= to; t += q) marks.push([t, new Date(t).toLocaleTimeString('pl-PL', { hour: 'numeric', minute: '2-digit' })]); }
+  else if (days === 1) { d.setMinutes(0, 0, 0); while (+d <= to) { d.setHours(d.getHours() + 1); if (d.getHours() % 6 === 0 && +d <= to) marks.push([+d, d.getHours() + ':00']); } }
   else if (days === 365) { d.setHours(0, 0, 0, 0); d.setDate(1); let n = 0; while (+d <= to) { d.setMonth(d.getMonth() + 1); if (+d <= to && n++ % 3 === 0) marks.push([+d, d.toLocaleDateString('pl-PL', { month: 'short', year: '2-digit' })]); } }
   else { d.setHours(0, 0, 0, 0); let n = 0; while (+d <= to) { d.setDate(d.getDate() + 1); if (+d <= to && n++ % (days === 7 ? 2 : 7) === 0) marks.push([+d, d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'numeric' })]); } }
   for (const [t, l] of marks) { const X = Math.min(W - 20, Math.max(L + 14, x(t))); o += `<text x="${X}" y="${H - 6}" text-anchor="middle">${l}</text>`; }
-  for (const { s, b } of sr) { const runs = []; b.forEach((p, i) => { if (!i || p.k - b[i - 1].k > 2) runs.push([]); runs.at(-1).push(p); });
+  for (const { s, b } of sr) { const runs = []; b.forEach((p, i) => { if (!i || p.k - b[i - 1].k > Math.max(2, 70 * 60e3 / w)) runs.push([]); runs.at(-1).push(p); });
     for (const q of runs) { const c = `var(--c${s.c})`, P = (p, v) => `${x(mid(p)).toFixed(1)} ${y(v).toFixed(1)}`;
       if (q.length === 1) { o += `<circle cx="${x(mid(q[0]))}" cy="${y((q[0][lo] + q[0][hi]) / 2)}" r="4" fill="${c}"/>`; continue; }
       o += `<path d="M${q.map(p => P(p, p[hi])).join('L')}L${[...q].reverse().map(p => P(p, p[lo])).join('L')}Z" fill="${c}" opacity=".18"/><path d="M${q.map(p => P(p, (p[lo] + p[hi]) / 2)).join('L')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; } }
@@ -360,17 +388,17 @@ function startDemo() {
   demo = true; const now = Date.now();
   sensors = [{ id: 'd0', name: 'Salon', c: 0, tl: 17, th: 26, hl: 35, hh: 60, lt: 21.4, lh: 43, lm: 2960, la: now }, { id: 'd1', name: 'Sypialnia', c: 1, tl: 17, th: 26, hl: 35, hh: 60, lt: 18.9, lh: 63, lm: 2840, la: now }];
   data = {}; sensors.forEach((s, n) => { const l = []; for (let i = 0; i < 9600; i++) { const t = now - i * HOUR, a = Math.sin((new Date(t).getHours() - 9) / 24 * 2 * Math.PI), z = Math.sin(i / 37 + n * 2), T = s.lt + a * (n ? 1.1 : .8) + z * .7, h = Math.round(s.lh - a * 3 + z * 4);
-    l.push({ s: s.id, t, tn: Math.round(T * 10 - 3) / 10, tx: Math.round(T * 10 + 3) / 10, hn: h - 1, hx: h + 1 }); } put(l); });
+    l.push({ s: s.id, t, tn: Math.round(T * 10 - 3) / 10, tx: Math.round(T * 10 + 3) / 10, hn: h - 1, hx: h + 1, hr: 1 }); } for (let i = 1; i < 240; i += 2) { const t = now - i * 60e3, T = Math.round((s.lt + Math.sin(i / 40 + n) * .4) * 10) / 10, h = Math.round(s.lh + Math.sin(i / 30) * 2); l.push({ s: s.id, t, tn: T, tx: T, hn: h, hx: h }); } put(l); });
   showNote(); draw();
 }
 
 /* ---------- Obsługa ---------- */
 let cur = null;
 const F = { ftl: 'tl', fth: 'th', fhl: 'hl', fhh: 'hh' };
-function openSet(s) { cur = s; $('fn').value = s.name; for (const k in F) $(k).value = s[F[k]] ?? ''; $('sd').textContent = 'Usuń czujnik'; $('sr').textContent = 'Pobierz historię od nowa';
+function openSet(s) { cur = s; $('fn').value = s.name; $('fdr').value = s.drop ?? 4; for (const k in F) $(k).value = s[F[k]] ?? ''; $('sd').textContent = 'Usuń czujnik'; $('sr').textContent = 'Pobierz historię od nowa';
   const can = R(s).st === 'on' && !R(s).hist; $('sr').disabled = !can; $('sr').style.opacity = can ? 1 : .4;
   $('srt').textContent = can ? 'Przydaje się, gdy wykres pokazuje dane innego czujnika.' : R(s).hist ? 'Historia właśnie się pobiera.' : 'Pobranie historii od nowa wymaga połączenia z czujnikiem.'; $('set').showModal(); }
-$('sf').onsubmit = e => { e.preventDefault(); cur.name = $('fn').value.trim() || cur.name; for (const k in F) cur[F[k]] = $(k).value === '' ? null : +$(k).value; save(); $('set').close(); draw(); };
+$('sf').onsubmit = e => { e.preventDefault(); cur.name = $('fn').value.trim() || cur.name; cur.drop = $('fdr').value === '' ? 4 : +$('fdr').value; for (const k in F) cur[F[k]] = $(k).value === '' ? null : +$(k).value; save(); $('set').close(); draw(); };
 $('sr').onclick = () => { if ($('sr').textContent !== 'Skasować wykres i pobrać?') return $('sr').textContent = 'Skasować wykres i pobrać?'; $('set').close(); refetch(cur); };
 $('sx').onclick = () => $('set').close();
 $('sd').onclick = () => { if ($('sd').textContent !== 'Usunąć z historią?') return $('sd').textContent = 'Usunąć z historią?';
@@ -383,13 +411,19 @@ if (NAT) { let y0 = null; // w aplikacji: pociągnięcie w dół na samej górze
   addEventListener('touchstart', e => { y0 = scrollY <= 0 && e.touches.length === 1 && !document.querySelector('dialog[open]') ? e.touches[0].clientY : null; }, { passive: true });
   addEventListener('touchend', e => { if (y0 !== null && scrollY <= 0 && e.changedTouches[0].clientY - y0 > 110) refresh(); y0 = null; }, { passive: true }); }
 $('rooms').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.set) openSet(sensors.find(s => s.id === b.dataset.set)); else if (b.dataset.go) pick(b.dataset.go); };
-$('seg').onclick = e => { if (e.target.dataset.d) { days = +e.target.dataset.d; back = 0; drawHist(); } };
+$('seg').onclick = e => { if (span(e.target)) { days = span(e.target); back = 0; drawHist(); } };
 $('prev').onclick = () => { back++; drawHist(); }; $('next').onclick = () => { back = Math.max(0, back - 1); drawHist(); };
 $('csv').onclick = () => { const rows = ['czas;czujnik;temp_min;temp_max;wilg_min;wilg_max'];
   for (const s of sensors) for (const p of [...(data[s.id] || new Map()).values()].sort((a, b) => a.t - b.t)) rows.push([new Date(p.t).toLocaleString('sv-SE'), '"' + s.name.replace(/"/g, '""') + '"', nf(p.tn), nf(p.tx), p.hn, p.hx].join(';'));
   if (NAT) return NAT.saveCsv('\ufeff' + rows.join('\n'));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' })); a.download = 'klimat.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
-$('bgb').onclick = () => NAT.battery();
+$('bgb').onclick = () => NAT.battery(); $('bgw').onclick = () => NAT.addWidget();
+let opt = { hold: 60, q0: 1320, q1: 420 }; try { Object.assign(opt, JSON.parse(localStorage.getItem('klimat.opt') || '{}')); } catch {}
+const hm = m => m < 0 ? '' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'), mh = v => v ? +v.slice(0, 2) * 60 + +v.slice(3, 5) : -1;
+$('bgo').onclick = () => { $('oh').value = opt.hold; $('o0').value = hm(opt.q0); $('o1').value = hm(opt.q1); $('opt').showModal(); };
+$('ox').onclick = () => $('opt').close();
+$('of').onsubmit = e => { e.preventDefault(); opt = { hold: +$('oh').value, q0: mh($('o0').value), q1: mh($('o1').value) }; try { localStorage.setItem('klimat.opt', JSON.stringify(opt)); } catch {} NAT?.setOptions(JSON.stringify(opt)); $('opt').close(); };
+NAT?.setOptions(JSON.stringify(opt));
 let lock = null, wantLock = false;
 const getLock = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch { wantLock = false; say('Ta przeglądarka nie pozwala zablokować wygaszania ekranu.'); } $('wake').setAttribute('aria-pressed', wantLock); $('wake').textContent = wantLock ? 'Ekran nie zgaśnie ✓' : 'Nie wygaszaj ekranu'; };
 $('wake').onclick = () => { wantLock = !wantLock; if (wantLock) getLock(); else { lock?.release(); $('wake').textContent = 'Nie wygaszaj ekranu'; $('wake').setAttribute('aria-pressed', false); } };
