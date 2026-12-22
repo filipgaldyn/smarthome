@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Klimat w domu</title>
+<meta name="theme-color" content="#f3f4f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121514" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23257de0'/%3E%3Crect x='14' y='14' width='36' height='36' rx='7' fill='%23fff'/%3E%3Cpath d='M20 38l8-9 6 5 10-12' stroke='%23f47230' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f4f1,#121514);--card:light-dark(#fff,#191919);--ink:light-dark(#16201f,#eef1ef);--mut:light-dark(#56605e,#a3aca9);--line:light-dark(#dfe3df,#303634);
+--c0:light-dark(#257de0,#338ced);--c1:light-dark(#f47230,#e76624);--c2:light-dark(#00b894,#00a888);
+--p0:light-dark(#cfe3fb,#15365c);--p1:light-dark(#fdd6c1,#5a2a12);--p2:light-dark(#c3eee4,#0b4239);
+--bad:light-dark(#b3201f,#ff9a96)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main,header{max-width:920px;margin:auto;padding:0 16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;padding-bottom:12px}
+h1{font-size:22px;line-height:1.1;margin:0;font-weight:700}h2{font-size:19px;margin:0;font-weight:700}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+button.q{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+:focus-visible{outline:3px solid var(--c0);outline-offset:2px}
+[hidden]{display:none!important}
+#note{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:12px}#note p{margin:0 0 10px}#note p:last-child{margin:0}
+#rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+.room{border-radius:20px;padding:16px 18px 14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top h2{overflow-wrap:anywhere}
+.top button{background:transparent;color:var(--ink);padding:0 4px;text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.nums{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+.t{font-size:68px;line-height:1.05;font-weight:700;letter-spacing:-.03em}.h{font-size:36px;font-weight:600}
+.t small,.h small{font-size:.45em;font-weight:600;letter-spacing:0;margin-left:3px}
+.sub{font-size:14px;margin:4px 0 0}
+.alert{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--card);color:var(--bad);font-weight:600;font-size:15px}
+.room .go{margin-top:12px;width:100%}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 26px}.tools button{flex:1 1 auto}
+.seg{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:14px;margin:12px 0}
+.seg button{flex:1;background:transparent;color:var(--ink);padding:0 6px}.seg button[aria-pressed=true]{background:var(--card)}
+.chart{background:var(--card);border-radius:18px;padding:14px 12px 8px;margin-bottom:10px;position:relative}
+.chart h3{margin:0 4px;font-size:16px}
+.chart svg{display:block;width:100%;height:200px;touch-action:pan-y;overflow:visible}
+.chart text{fill:var(--mut);font-size:13px;font-family:inherit}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin:0 0 10px}.key i,.tip i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:7px}
+.tip{position:absolute;top:8px;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:7px 11px;font-size:13px;line-height:1.45;white-space:nowrap;z-index:2}
+.tip b{font-size:15px;margin-right:5px}
+details{margin:14px 0 40px}summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line)}
+dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 24px))}dialog::backdrop{background:#0009}
+label{display:block;font-size:14px;font-weight:600;margin-top:12px}
+input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10px;background:transparent;padding:0 12px;font-size:16px;font-weight:400;margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.row button{flex:1 1 auto}
+#who button{display:block;width:100%;margin-top:8px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Klimat w domu</h1><button id="add" type="button">Dodaj czujnik</button></header>
+<main>
+<div id="note" role="status" hidden></div>
+<section id="rooms" aria-label="Czujniki"></section>
+<div class="tools" id="tools"><button class="q" id="wake" type="button" aria-pressed="false">Nie wygaszaj ekranu</button><button class="q" id="csv" type="button">Zapisz CSV</button></div>
+<section id="hist" hidden>
+<h2>Historia</h2>
+<div class="seg" id="seg"><button type="button" data-d="1">Doba</button><button type="button" data-d="7">Tydzień</button><button type="button" data-d="30">Miesiąc</button></div>
+<div class="key" id="key"></div>
+<div class="chart"><h3>Temperatura, °C</h3><svg id="ct" role="img" aria-label="Wykres temperatury"></svg><div class="tip" hidden></div></div>
+<div class="chart"><h3>Wilgotność, %</h3><svg id="ch" role="img" aria-label="Wykres wilgotności"></svg><div class="tip" hidden></div></div>
+<details><summary>Dzienne minima i maksima</summary><table><thead><tr><th>Dzień</th><th>Czujnik</th><th>Temp. °C</th><th>Wilg. %</th></tr></thead><tbody id="days"></tbody></table></details>
+</section>
+</main>
+<dialog id="set"><form id="sf"><h2>Ustawienia czujnika</h2>
+<label>Nazwa<input id="fn" maxlength="24" required></label>
+<div class="two"><label>Alert poniżej °C<input id="ftl" type="number" step="0.5" inputmode="decimal"></label><label>Alert powyżej °C<input id="fth" type="number" step="0.5" inputmode="decimal"></label>
+<label>Alert poniżej %<input id="fhl" type="number" inputmode="numeric"></label><label>Alert powyżej %<input id="fhh" type="number" inputmode="numeric"></label></div>
+<div class="row"><button>Zapisz</button><button class="q" type="button" id="sx">Anuluj</button><button class="q" type="button" id="sd">Usuń czujnik</button></div></form></dialog>
+<dialog id="who"><h2>Który to czujnik?</h2><p id="wr"></p><div id="wb"></div></dialog>
+<script>
+{
+/* ---------- Protokół LYWSD03MMC, oryginalne oprogramowanie ---------- */
+const U = x => `ebe0cc${x}-7a0a-4b0c-8a1a-6ff2997da3a6`;
+const SVC = U('b0'), LIVE = U('c1'), CLOCK = U('b7'), RANGE = U('b9'), START = U('ba'), HIST = U('bc');
+const HOUR = 3600e3, DAY = 24 * HOUR;
+const parseLive = v => ({ t: v.getInt16(0, true) / 100, h: v.getUint8(2), mv: v.byteLength >= 5 ? v.getUint16(3, true) : null });
+const parseHist = v => ({ i: v.getUint32(0, true), ts: v.getUint32(4, true), tx: v.getInt16(8, true) / 10, hx: v.getUint8(10), tn: v.getInt16(11, true) / 10, hn: v.getUint8(13) });
+const batt = mv => Math.max(0, Math.min(100, Math.round((mv - 2100) / 10)));
+const dew = (t, h) => { const g = Math.log(h / 100) + 17.62 * t / (243.12 + t); return 243.12 * g / (17.62 - g); };
+
+/* ---------- Pamięć ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const nf = (n, d = 1) => n.toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const limit = (p, ms, msg) => Promise.race([p, sleep(ms).then(() => { throw new Error(msg); })]);
+const BT = navigator.bluetooth;
+let demo = false, sensors = [], data = {}, days = 1, idb = null;
+try { sensors = JSON.parse(localStorage.getItem('klimat.sensors') || '[]'); } catch {}
+const save = () => { if (!demo) try { localStorage.setItem('klimat.sensors', JSON.stringify(sensors)); } catch {} };
+const openDb = () => new Promise(r => { try {
+  const q = indexedDB.open('klimat', 1);
+  q.onupgradeneeded = () => q.result.createObjectStore('p', { keyPath: ['s', 't'] });
+  q.onsuccess = () => r(q.result); q.onerror = () => r(null);
+} catch { r(null); } });
+const put = list => { // rekord: {s,t,tn,tx,hn,hx}
+  for (const p of list) { const m = data[p.s] ||= new Map(); m.set(p.t, p); }
+  if (idb && !demo) { const o = idb.transaction('p', 'readwrite').objectStore('p'); list.forEach(p => o.put(p)); }
+};
+const loadAll = () => new Promise(r => { if (!idb) return r();
+  const q = idb.transaction('p').objectStore('p').getAll();
+  q.onsuccess = () => { for (const p of q.result) (data[p.s] ||= new Map()).set(p.t, p); r(); }; q.onerror = () => r(); });
+
+/* ---------- Bluetooth ---------- */
+const rt = {}; // stan bieżący: id -> {dev, st, t, h, mv, at, msg}
+const R = s => rt[s.id] ||= { st: 'off' };
+
+async function pick(known) {
+  if (!BT) return showNote();
+  let dev;
+  try { dev = await BT.requestDevice({ filters: [{ namePrefix: 'LYWSD03' }], optionalServices: [SVC] }); }
+  catch (e) { if (e.name !== 'NotFoundError') say('Nie udało się otworzyć listy urządzeń: ' + e.message); return; }
+  if (demo) { demo = false; data = {}; sensors = []; for (const k in rt) delete rt[k]; }
+  let s = sensors.find(x => x.dev === dev.id);
+  say('Łączę z czujnikiem. To może potrwać do pół minuty.');
+  try {
+    const first = await probe(dev);
+    if (!s) s = await identify(dev, first, known);
+    if (!s) { dev.gatt.disconnect(); return showNote(); }
+    showNote(); await run(s, dev);
+  } catch (e) { try { dev.gatt.disconnect(); } catch {} say(`Nie połączyłem się: ${e.message} Podejdź bliżej i zamknij aplikację Xiaomi, bo może zajmować czujnik.`); }
+}
+async function probe(dev) {
+  if (!dev.gatt.connected) await limit(dev.gatt.connect(), 40000, 'czujnik nie odpowiada.');
+  const svc = await dev.gatt.getPrimaryService(SVC), c = await svc.getCharacteristic(LIVE);
+  let ok; const got = new Promise(r => ok = r), f = e => ok(parseLive(e.target.value));
+  c.addEventListener('characteristicvaluechanged', f);
+  await c.startNotifications();
+  try { return await limit(got, 20000, 'brak pomiaru.'); } finally { c.removeEventListener('characteristicvaluechanged', f); }
+}
+// Oba czujniki nazywają się tak samo, a przeglądarka może zmienić ich identyfikator, więc w razie wątpliwości pytamy.
+function identify(dev, m, known) {
+  const mk = () => { const c = [0, 1, 2].find(n => !sensors.some(x => x.c === n)) ?? 0;
+    const s = { id: 's' + Date.now(), dev: dev.id, name: 'Czujnik ' + (sensors.length + 1), c, tl: 17, th: 26, hl: 35, hh: 60, idx: 0, sync: 0 };
+    sensors.push(s); save(); setTimeout(() => openSet(s), 300); return s; };
+  const free = sensors.filter(x => !R(x).dev);
+  if (!free.length) return mk();
+  return new Promise(r => {
+    $('wr').textContent = `Połączony czujnik pokazuje ${nf(m.t)} °C i ${m.h}%. Porównaj z ekranikami.`;
+    $('wb').innerHTML = free.map(s => `<button type="button" data-i="${esc(s.id)}">${esc(s.name)}</button>`).join('') + (sensors.length < 3 ? '<button type="button" class="q" data-i="new">To nowy czujnik</button>' : '');
+    let res = null;
+    $('wb').onclick = e => { const i = e.target.dataset.i; if (!i) return;
+      if (i === 'new') res = mk(); else { res = sensors.find(x => x.id === i); res.dev = dev.id; save(); } $('who').close(); };
+    $('who').onclose = () => r(res); $('who').showModal();
+  });
+}
+async function run(s, dev) {
+  const r = R(s); r.dev = dev; r.want = true;
+  if (!r.bound) { r.bound = dev; dev.addEventListener('gattserverdisconnected', () => { if (r.want && r.dev === dev) again(s); }); }
+  await listen(s);
+}
+async function listen(s) {
+  const r = R(s), dev = r.dev;
+  r.st = 'link'; draw();
+  if (!dev.gatt.connected) await limit(dev.gatt.connect(), 40000, 'czujnik nie odpowiada.');
+  const svc = await dev.gatt.getPrimaryService(SVC), c = await svc.getCharacteristic(LIVE);
+  c.addEventListener('characteristicvaluechanged', e => onLive(s, parseLive(e.target.value)));
+  await c.startNotifications();
+  r.st = 'on'; r.n = 0; draw();
+  if (Date.now() - (s.sync || 0) > HOUR) try { await history(s, svc); } catch (e) { r.msg = 'Nie udało się pobrać historii.'; console.warn(e); draw(); }
+}
+async function again(s) {
+  const r = R(s); if (r.busy) return; r.busy = true;
+  while (r.want && sensors.includes(s)) {
+    r.n = (r.n || 0) + 1; r.st = 'lost'; draw();
+    await sleep(Math.min(60000, 2000 * 2 ** r.n));
+    try { if (r.want) await listen(s); break; } catch {}
+  }
+  r.busy = false;
+}
+function onLive(s, m) {
+  const r = R(s); Object.assign(r, m, { at: Date.now(), st: 'on' });
+  Object.assign(s, { lt: m.t, lh: m.h, lm: m.mv, la: r.at }); save();
+  const t = Math.floor(r.at / 60000) * 60000, o = data[s.id]?.get(t);
+  put([{ s: s.id, t, tn: Math.min(m.t, o?.tn ?? 99), tx: Math.max(m.t, o?.tx ?? -99), hn: Math.min(m.h, o?.hn ?? 100), hx: Math.max(m.h, o?.hx ?? 0) }]);
+  const a = alerts(s).join(); if (a && a !== r.la) navigator.vibrate?.([200, 100, 200]); r.la = a;
+  drawRooms(); if (t !== r.lc) { r.lc = t; drawHist(); }
+}
+// Czujnik zapisuje co godzinę minimum i maksimum. Czas liczymy względem jego zegara, bo ten bywa nieustawiony.
+async function history(s, svc) {
+  const r = R(s);
+  const ck = await (await svc.getCharacteristic(CLOCK)).readValue(), off = Date.now() - ck.getUint32(0, true) * 1000;
+  const rg = await (await svc.getCharacteristic(RANGE)).readValue(), last = Math.max(rg.getUint32(0, true), rg.byteLength >= 8 ? rg.getUint32(4, true) : 0);
+  let from = s.idx ? s.idx + 1 : 0; if (s.idx > last) from = 0; // po wymianie baterii licznik startuje od zera
+  if (from) try { const b = new DataView(new ArrayBuffer(4)); b.setUint32(0, from, true); const c = await svc.getCharacteristic(START); await (c.writeValueWithResponse ? c.writeValueWithResponse(b) : c.writeValue(b)); } catch {}
+  const c = await svc.getCharacteristic(HIST), got = []; let seen = Date.now(), top = from ? s.idx : 0;
+  const f = e => { const v = e.target.value; if (v.byteLength < 14) return; seen = Date.now();
+    const p = parseHist(v), t = Math.round((p.ts * 1000 + off) / 300e3) * 300e3; top = Math.max(top, p.i);
+    if (t < Date.now() + HOUR && t > Date.now() - 730 * DAY && p.hx <= 100 && p.tx >= p.tn) got.push({ s: s.id, t, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx });
+    r.msg = `Pobieram historię: ${got.length} godz.`; if (got.length % 10 === 1) drawRooms(); };
+  c.addEventListener('characteristicvaluechanged', f); await c.startNotifications();
+  while (Date.now() - seen < 8000 && top < last && svc.device.gatt.connected) await sleep(300);
+  c.removeEventListener('characteristicvaluechanged', f); try { await c.stopNotifications(); } catch {}
+  if (got.length) put(got);
+  if (svc.device.gatt.connected) { s.idx = top; s.sync = Date.now(); }
+  save(); r.msg = ''; draw();
+}
+
+/* ---------- Widok ---------- */
+const alerts = s => { const r = R(s), t = r.t ?? s.lt, h = r.h ?? s.lh, mv = r.mv ?? s.lm, a = [], on = v => v !== null && v !== '' && v !== undefined;
+  if (t === undefined) return a;
+  if (on(s.tl) && t < s.tl) a.push('za zimno'); if (on(s.th) && t > s.th) a.push('za ciepło');
+  if (on(s.hl) && h < s.hl) a.push('za sucho'); if (on(s.hh) && h > s.hh) a.push('za wilgotno');
+  if (mv && batt(mv) < 15) a.push('słaba bateria'); return a; };
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'przed chwilą' : m < 60 ? `${m} min temu` : m < 1440 ? `${Math.round(m / 60)} godz. temu` : new Date(t).toLocaleDateString('pl-PL'); };
+function drawRooms() {
+  $('rooms').innerHTML = sensors.map(s => {
+    const r = R(s), t = r.t ?? s.lt, h = r.h ?? s.lh, mv = r.mv ?? s.lm, at = r.at ?? s.la, has = t !== undefined, a = alerts(s);
+    const st = r.msg || { on: 'Na żywo', link: 'Łączę…', lost: 'Utracono połączenie, ponawiam', off: at ? 'Ostatni odczyt ' + ago(at) : 'Brak odczytu' }[r.st];
+    return `<article class="room" style="background:var(--p${s.c})"><div class="top"><h2>${esc(s.name)}</h2><button type="button" data-set="${esc(s.id)}" aria-label="Ustawienia: ${esc(s.name)}">Ustawienia</button></div>
+<div class="nums"><span class="t">${has ? nf(t) : '–'}<small>°C</small></span><span class="h">${has ? h : '–'}<small>%</small></span></div>
+<p class="sub">${esc(st)}${has ? ` · punkt rosy ${nf(dew(t, h))} °C` : ''}${mv ? ` · bateria ok. ${batt(mv)}%` : ''}</p>
+${a.length ? `<p class="alert">⚠ Uwaga: ${a.join(', ')}</p>` : ''}${r.st === 'off' && !demo ? `<button class="go" type="button" data-go="${esc(s.id)}">Połącz</button>` : ''}</article>`; }).join('');
+  $('tools').hidden = !sensors.length; $('add').hidden = sensors.length >= 3 && !demo;
+}
+function buckets(s, from, to, w) {
+  const m = new Map();
+  for (const p of (data[s.id] || new Map()).values()) if (p.t >= from && p.t <= to) { const k = Math.floor((p.t - from) / w), b = m.get(k);
+    if (!b) m.set(k, { k, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx }); else { b.tn = Math.min(b.tn, p.tn); b.tx = Math.max(b.tx, p.tx); b.hn = Math.min(b.hn, p.hn); b.hx = Math.max(b.hx, p.hx); } }
+  return [...m.values()].sort((a, b) => a.k - b.k);
+}
+function drawHist() {
+  const any = sensors.some(s => data[s.id]?.size); $('hist').hidden = !any; if (!any) return;
+  for (const b of $('seg').children) b.setAttribute('aria-pressed', +b.dataset.d === days);
+  $('key').innerHTML = sensors.map(s => `<span><i style="background:var(--c${s.c})"></i>${esc(s.name)}</span>`).join('') + '<span>Pasmo: od minimum do maksimum</span>';
+  const to = Date.now(), from = to - days * DAY, w = { 1: 1, 7: 3, 30: 12 }[days] * HOUR;
+  const sr = sensors.map(s => ({ s, b: buckets(s, from, to, w) }));
+  chart($('ct'), sr, 'tn', 'tx', from, to, w, 1, '°C'); chart($('ch'), sr, 'hn', 'hx', from, to, w, 0, '%');
+  const dd = new Map();
+  for (const s of sensors) for (const p of (data[s.id] || new Map()).values()) { if (p.t < from) continue; const d = new Date(p.t); d.setHours(0, 0, 0, 0); const k = +d + s.id, b = dd.get(k);
+    if (!b) dd.set(k, { d: +d, s, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx }); else { b.tn = Math.min(b.tn, p.tn); b.tx = Math.max(b.tx, p.tx); b.hn = Math.min(b.hn, p.hn); b.hx = Math.max(b.hx, p.hx); } }
+  $('days').innerHTML = [...dd.values()].sort((a, b) => b.d - a.d).map(x => `<tr><td>${new Date(x.d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })}</td><td>${esc(x.s.name)}</td><td>${nf(x.tn)}–${nf(x.tx)}</td><td>${x.hn}–${x.hx}</td></tr>`).join('');
+}
+function chart(svg, sr, lo, hi, from, to, w, dec, unit) {
+  const W = svg.clientWidth || 340, H = 200, L = 34, Rr = 8, T = 12, B = 26, all = sr.flatMap(x => x.b);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); if (!all.length) { svg.innerHTML = `<text x="${L}" y="90">Brak danych w tym okresie</text>`; svg.onpointermove = svg.onpointerdown = null; return; }
+  let a = Math.min(...all.map(b => b[lo])), z = Math.max(...all.map(b => b[hi])); const step = [1, 2, 5, 10, 20].find(q => (z - a) / q <= 4) || 25;
+  a = Math.floor(a / step) * step; z = Math.ceil(z / step) * step; if (a === z) z += step;
+  const x = t => L + (t - from) / (to - from) * (W - L - Rr), y = v => T + (z - v) / (z - a) * (H - T - B), mid = b => Math.min(to, from + (b.k + .5) * w); let o = '';
+  for (let v = a; v <= z; v += step) o += `<path d="M${L} ${y(v)}H${W - Rr}" stroke="var(--line)"/><text x="${L - 7}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  const d = new Date(from), marks = []; if (days === 1) { d.setMinutes(0, 0, 0); while (+d <= to) { d.setHours(d.getHours() + 1); if (d.getHours() % 6 === 0 && +d <= to) marks.push([+d, d.getHours() + ':00']); } }
+  else { d.setHours(0, 0, 0, 0); let n = 0; while (+d <= to) { d.setDate(d.getDate() + 1); if (+d <= to && n++ % (days === 7 ? 2 : 7) === 0) marks.push([+d, d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'numeric' })]); } }
+  for (const [t, l] of marks) { const X = Math.min(W - 20, Math.max(L + 14, x(t))); o += `<text x="${X}" y="${H - 6}" text-anchor="middle">${l}</text>`; }
+  for (const { s, b } of sr) { const runs = []; b.forEach((p, i) => { if (!i || p.k - b[i - 1].k > 2) runs.push([]); runs.at(-1).push(p); });
+    for (const q of runs) { const c = `var(--c${s.c})`, P = (p, v) => `${x(mid(p)).toFixed(1)} ${y(v).toFixed(1)}`;
+      if (q.length === 1) { o += `<circle cx="${x(mid(q[0]))}" cy="${y((q[0][lo] + q[0][hi]) / 2)}" r="4" fill="${c}"/>`; continue; }
+      o += `<path d="M${q.map(p => P(p, p[hi])).join('L')}L${[...q].reverse().map(p => P(p, p[lo])).join('L')}Z" fill="${c}" opacity=".18"/><path d="M${q.map(p => P(p, (p[lo] + p[hi]) / 2)).join('L')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; } }
+  svg.innerHTML = o + `<path class="x" d="M0 ${T}V${H - B}" stroke="var(--mut)" visibility="hidden"/>`;
+  const tip = svg.nextElementSibling, line = svg.querySelector('.x'), hide = () => { tip.hidden = true; line.setAttribute('visibility', 'hidden'); };
+  svg.onpointerdown = svg.onpointermove = e => { const px = e.clientX - svg.getBoundingClientRect().left, t = from + (px - L) / (W - L - Rr) * (to - from), k = all.reduce((m, b) => Math.abs(mid(b) - t) < Math.abs(mid(m) - t) ? b : m), X = x(mid(k));
+    line.setAttribute('transform', `translate(${X})`); line.setAttribute('visibility', 'visible');
+    tip.innerHTML = new Date(from + k.k * w).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + sr.map(({ s, b }) => { const p = b.find(q => q.k === k.k); return p ? `<br><i style="background:var(--c${s.c})"></i><b>${p[lo] === p[hi] ? nf(p[lo], dec) : nf(p[lo], dec) + '–' + nf(p[hi], dec)} ${unit}</b>${esc(s.name)}` : ''; }).join('');
+    tip.hidden = false; const tw = tip.offsetWidth; tip.style.left = Math.max(6, Math.min(W + 18 - tw, X < W / 2 ? X + 26 : X - tw - 2)) + 'px'; };
+  svg.onpointerleave = svg.onpointercancel = hide; hide();
+}
+const draw = () => { drawRooms(); drawHist(); };
+const say = t => { $('note').innerHTML = '<p></p>'; $('note').firstChild.textContent = t; $('note').hidden = false; };
+function showNote() {
+  const n = $('note'); n.hidden = false;
+  if (demo) n.innerHTML = `<p><b>To są przykładowe dane.</b> ${BT ? 'Dotknij „Dodaj czujnik”, żeby podłączyć swój.' : 'Ta przeglądarka nie daje stronie dostępu do Bluetooth. Otwórz ją w Chrome na Androidzie, pod adresem zaczynającym się od https.'}</p>`;
+  else if (!sensors.length) { n.innerHTML = '<p>Włącz Bluetooth, stań blisko jednego z czujników i dotknij „Dodaj czujnik”. Drugi dodasz tak samo.</p><button type="button" class="q" id="dm">Pokaż przykładowe dane</button>'; $('dm').onclick = startDemo; }
+  else n.hidden = true;
+}
+function startDemo() {
+  demo = true; const now = Date.now();
+  sensors = [{ id: 'd0', name: 'Salon', c: 0, tl: 17, th: 26, hl: 35, hh: 60, lt: 21.4, lh: 43, lm: 2960, la: now }, { id: 'd1', name: 'Sypialnia', c: 1, tl: 17, th: 26, hl: 35, hh: 60, lt: 18.9, lh: 63, lm: 2840, la: now }];
+  data = {}; sensors.forEach((s, n) => { const l = []; for (let i = 0; i < 720; i++) { const t = now - i * HOUR, a = Math.sin((new Date(t).getHours() - 9) / 24 * 2 * Math.PI), z = Math.sin(i / 37 + n * 2), T = s.lt + a * (n ? 1.1 : .8) + z * .7, h = Math.round(s.lh - a * 3 + z * 4);
+    l.push({ s: s.id, t, tn: Math.round(T * 10 - 3) / 10, tx: Math.round(T * 10 + 3) / 10, hn: h - 1, hx: h + 1 }); } put(l); });
+  showNote(); draw();
+}
+
+/* ---------- Obsługa ---------- */
+let cur = null;
+const F = { ftl: 'tl', fth: 'th', fhl: 'hl', fhh: 'hh' };
+function openSet(s) { cur = s; $('fn').value = s.name; for (const k in F) $(k).value = s[F[k]] ?? ''; $('sd').textContent = 'Usuń czujnik'; $('set').showModal(); }
+$('sf').onsubmit = e => { e.preventDefault(); cur.name = $('fn').value.trim() || cur.name; for (const k in F) cur[F[k]] = $(k).value === '' ? null : +$(k).value; save(); $('set').close(); draw(); };
+$('sx').onclick = () => $('set').close();
+$('sd').onclick = () => { if ($('sd').textContent !== 'Usunąć z historią?') return $('sd').textContent = 'Usunąć z historią?';
+  const s = cur, r = R(s); r.want = false; try { r.dev?.gatt.disconnect(); } catch {}
+  if (idb && !demo) idb.transaction('p', 'readwrite').objectStore('p').delete(IDBKeyRange.bound([s.id, 0], [s.id, Infinity]));
+  delete data[s.id]; delete rt[s.id]; sensors = sensors.filter(x => x !== s); save(); $('set').close(); showNote(); draw(); };
+$('add').onclick = () => pick();
+$('rooms').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.set) openSet(sensors.find(s => s.id === b.dataset.set)); else if (b.dataset.go) pick(b.dataset.go); };
+$('seg').onclick = e => { if (e.target.dataset.d) { days = +e.target.dataset.d; drawHist(); } };
+$('csv').onclick = () => { const rows = ['czas;czujnik;temp_min;temp_max;wilg_min;wilg_max'];
+  for (const s of sensors) for (const p of [...(data[s.id] || new Map()).values()].sort((a, b) => a.t - b.t)) rows.push([new Date(p.t).toLocaleString('sv-SE'), '"' + s.name.replace(/"/g, '""') + '"', nf(p.tn), nf(p.tx), p.hn, p.hx].join(';'));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' })); a.download = 'klimat.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+let lock = null, wantLock = false;
+const getLock = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch { wantLock = false; say('Ta przeglądarka nie pozwala zablokować wygaszania ekranu.'); } $('wake').setAttribute('aria-pressed', wantLock); $('wake').textContent = wantLock ? 'Ekran nie zgaśnie ✓' : 'Nie wygaszaj ekranu'; };
+$('wake').onclick = () => { wantLock = !wantLock; if (wantLock) getLock(); else { lock?.release(); $('wake').textContent = 'Nie wygaszaj ekranu'; $('wake').setAttribute('aria-pressed', false); } };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (wantLock) getLock(); draw(); } });
+const ro = new ResizeObserver(() => drawHist()); ro.observe(document.querySelector('main'));
+setInterval(drawRooms, 60000);
+(async () => {
+  idb = await openDb(); await loadAll(); navigator.storage?.persist?.();
+  if (!BT && !sensors.length) startDemo(); else { showNote(); draw(); }
+  // Nowsze Chrome pamięta zgodę: wtedy łączymy się bez pytania.
+  if (BT?.getDevices) try { for (const d of await BT.getDevices()) { const s = sensors.find(x => x.dev === d.id); if (s) run(s, d).catch(() => { const r = R(s); r.want = false; r.dev = null; r.st = 'off'; draw(); }); } } catch {}
+})();
+}
+</script>
+</body>
+</html>
