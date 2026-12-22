@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' }
+
+def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+def keyFile = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'pl.filipgaldyn.klimat'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'pl.filipgaldyn.klimat'
+        minSdk 26
+        targetSdk 34
+        versionCode run
+        versionName "1.$run"
+    }
+    signingConfigs {
+        release {
+            if (keyFile) {
+                storeFile file(keyFile)
+                storePassword 'klimat-w-domu' /* tajny jest sam plik klucza */
+                keyAlias 'klimat'
+                keyPassword 'klimat-w-domu'
+            }
+        }
+    }
+    buildTypes { release { signingConfig keyFile ? signingConfigs.release : signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false }
+}
+
+// Aplikacja używa tego samego index.html co strona na GitHub Pages.
+def web = tasks.register('copyWeb', Copy) {
+    from(rootProject.file('..')) { include 'index.html', 'fonts/**' }
+    into 'src/main/assets/web'
+}
+tasks.named('preBuild') { dependsOn web }

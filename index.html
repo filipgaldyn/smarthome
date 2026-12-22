@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f3f4f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121514" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23257de0'/%3E%3Crect x='14' y='14' width='36' height='36' rx='7' fill='%23fff'/%3E%3Cpath d='M20 38l8-9 6 5 10-12' stroke='%23f47230' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="fonts/figtree.css">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#f3f4f1,#121514);--card:light-dark(#fff,#191919);--ink:light-dark(#16201f,#eef1ef);--mut:light-dark(#56605e,#a3aca9);--line:light-dark(#dfe3df,#303634);
@@ -36,6 +36,7 @@ button.q{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px va
 .sub{font-size:14px;margin:4px 0 0}
 .alert{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--card);color:var(--bad);font-weight:600;font-size:15px}
 .room .go{margin-top:12px;width:100%}
+#bg{margin:-14px 0 26px}#bg button{margin-top:8px;width:100%}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 26px}.tools button{flex:1 1 auto}
 .seg{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:14px;margin:12px 0}
 .seg button{flex:1;background:transparent;color:var(--ink);padding:0 6px}.seg button[aria-pressed=true]{background:var(--card)}
@@ -63,6 +64,7 @@ input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10
 <div id="note" role="status" hidden></div>
 <section id="rooms" aria-label="Czujniki"></section>
 <div class="tools" id="tools"><button class="q" id="wake" type="button" aria-pressed="false">Nie wygaszaj ekranu</button><button class="q" id="csv" type="button">Zapisz CSV</button></div>
+<div id="bg" hidden><p class="sub" id="bgt"></p><button class="q" id="bgb" type="button">Ustawienia baterii</button></div>
 <section id="hist" hidden>
 <h2>Historia</h2>
 <div class="seg" id="seg"><button type="button" data-d="1">Doba</button><button type="button" data-d="7">Tydzień</button><button type="button" data-d="30">Miesiąc</button><button type="button" data-d="365">Rok</button></div>
@@ -98,10 +100,12 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const nf = (n, d = 1) => n.toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const limit = (p, ms, msg) => Promise.race([p, sleep(ms).then(() => { throw new Error(msg); })]);
-const BT = navigator.bluetooth;
+const BT = navigator.bluetooth, NAT = window.KlimatNative; // NAT istnieje tylko w aplikacji na Androida
 let demo = false, sensors = [], data = {}, days = 1, back = 0, idb = null;
 try { sensors = JSON.parse(localStorage.getItem('klimat.sensors') || '[]'); } catch {}
-const save = () => { if (!demo) try { localStorage.setItem('klimat.sensors', JSON.stringify(sensors)); } catch {} };
+const save = () => { if (demo) return; try { localStorage.setItem('klimat.sensors', JSON.stringify(sensors)); } catch {} tell(); };
+let told = '';
+const tell = () => { if (!NAT) return; const j = JSON.stringify(sensors.map(({ dev, name, tl, th, hl, hh }) => ({ dev, name, tl, th, hl, hh }))); if (j !== told) NAT.setSensors(told = j); };
 const openDb = () => new Promise(r => { try {
   const q = indexedDB.open('klimat', 1);
   q.onupgradeneeded = () => q.result.createObjectStore('p', { keyPath: ['s', 't'] });
@@ -115,6 +119,18 @@ const put = list => { // rekord: {s,t,tn,tx,hn,hx}
 const loadAll = () => new Promise(r => { if (!idb) return r();
   const q = idb.transaction('p').objectStore('p').getAll();
   q.onsuccess = () => { for (const p of q.result) (data[p.s] ||= new Map()).set(p.t, p); r(); }; q.onerror = () => r(); });
+
+// Odczyty, które aplikacja na Androida zebrała w tle
+async function ingest() {
+  if (!NAT || demo) return; let l = []; try { l = JSON.parse(NAT.readings()); } catch {}
+  const out = new Map(); let max = 0;
+  for (const x of l) { max = Math.max(max, x.at); const s = sensors.find(q => q.dev === x.dev); if (!s) continue;
+    const t = Math.floor(x.at / 60000) * 60000; if (!data[s.id]?.has(t)) out.set(s.id + t, { s: s.id, t, tn: x.t, tx: x.t, hn: x.h, hx: x.h });
+    if (x.at > (s.la || 0)) Object.assign(s, { lt: x.t, lh: x.h, lm: x.mv || null, la: x.at }); }
+  if (l.length) try { await put([...out.values()]); save(); NAT.clearReadings(max); } catch {}
+  draw();
+}
+window.klimatIngest = ingest;
 
 /* ---------- Bluetooth ---------- */
 const rt = {}; // stan bieżący: id -> {dev, st, t, h, mv, at, msg}
@@ -269,6 +285,8 @@ function drawRooms() {
 <div class="nums"><span class="t">${has ? nf(t) : '–'}<small>°C</small></span><span class="h">${has ? h : '–'}<small>%</small></span></div>
 <p class="sub">${esc(st)}${has ? ` · punkt rosy ${nf(dew(t, h))} °C` : ''}${mv ? ` · bateria ok. ${batt(mv)}%` : ''}</p>
 ${a.length ? `<p class="alert">⚠ Uwaga: ${a.join(', ')}</p>` : ''}${(r.st === 'off' || r.st === 'lost') && !demo ? `<button class="go" type="button" data-go="${esc(s.id)}">Połącz</button>` : ''}</article>`; }).join('');
+  if (NAT) { const last = NAT.lastCheck(); $('bg').hidden = !sensors.length;
+    $('bgt').textContent = `Sprawdzanie w tle co ok. 30 min. ${last ? 'Ostatni odczyt ' + ago(last) + '.' : 'Jeszcze się nie odbyło.'} Wersja ${NAT.version()}`; }
   $('tools').hidden = !sensors.length; $('add').hidden = sensors.length >= 3 && !demo;
 }
 function buckets(s, from, to, w) {
@@ -351,7 +369,9 @@ $('seg').onclick = e => { if (e.target.dataset.d) { days = +e.target.dataset.d; 
 $('prev').onclick = () => { back++; drawHist(); }; $('next').onclick = () => { back = Math.max(0, back - 1); drawHist(); };
 $('csv').onclick = () => { const rows = ['czas;czujnik;temp_min;temp_max;wilg_min;wilg_max'];
   for (const s of sensors) for (const p of [...(data[s.id] || new Map()).values()].sort((a, b) => a.t - b.t)) rows.push([new Date(p.t).toLocaleString('sv-SE'), '"' + s.name.replace(/"/g, '""') + '"', nf(p.tn), nf(p.tx), p.hn, p.hx].join(';'));
+  if (NAT) return NAT.saveCsv('\ufeff' + rows.join('\n'));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' })); a.download = 'klimat.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+$('bgb').onclick = () => NAT.battery();
 let lock = null, wantLock = false;
 const getLock = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch { wantLock = false; say('Ta przeglądarka nie pozwala zablokować wygaszania ekranu.'); } $('wake').setAttribute('aria-pressed', wantLock); $('wake').textContent = wantLock ? 'Ekran nie zgaśnie ✓' : 'Nie wygaszaj ekranu'; };
 $('wake').onclick = () => { wantLock = !wantLock; if (wantLock) getLock(); else { lock?.release(); $('wake').textContent = 'Nie wygaszaj ekranu'; $('wake').setAttribute('aria-pressed', false); } };
@@ -361,6 +381,7 @@ setInterval(drawRooms, 60000);
 (async () => {
   idb = await openDb(); await loadAll(); navigator.storage?.persist?.();
   if (!BT && !sensors.length) startDemo(); else { showNote(); draw(); }
+  tell(); await ingest();
   auto(); // gdy Chrome pamięta zgodę, łączymy się bez pytania
 })();
 }
