@@ -79,6 +79,7 @@ public final class MainActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setTextZoom(100);
+        web.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
@@ -121,7 +122,9 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() { if (picker != null) picker.dismiss(); web.resumeTimers(); web.destroy(); super.onDestroy(); }
 
-    @SuppressWarnings("deprecation") @Override public void onBackPressed() { moveTaskToBack(true); }
+    @SuppressWarnings("deprecation") @Override public void onBackPressed() {
+        web.evaluateJavascript("window.klimatBack ? klimatBack() : false", v -> { if (!"true".equals(v)) moveTaskToBack(true); });
+    }
 
     private void js(String code) { if (!isDestroyed()) web.evaluateJavascript(code, null); }
     private void reply(int id, boolean ok, String v) { if (id != 0) js("__n.res(" + id + "," + ok + "," + JSONObject.quote(v) + ")"); }
