@@ -93,7 +93,8 @@ input,select{width:100%;min-height:46px;border:1.5px solid var(--line);border-ra
 <p class="sub">W czasie ciszy nic nie przychodzi. Jeśli problem potrwa do jej końca, powiadomienie przyjdzie potem. Puste pola wyłączają ciszę. Progi ustawisz osobno dla każdego czujnika.</p>
 <div class="row"><button>Zapisz</button><button class="q" type="button" id="ox">Anuluj</button></div></form></dialog>
 <dialog id="wx"><form id="wf"><h2>Pogoda</h2><p class="sub">Dzięki niej ryzyko pleśni uwzględnia mróz za oknem. Do serwisu Open-Meteo trafia tylko przybliżone położenie miejscowości, nigdy pomiary.</p>
-<label>Miejscowość<input id="wq" maxlength="60" autocomplete="off"></label><div class="row"><button>Szukaj</button><button class="q" type="button" id="wo">Wyłącz pogodę</button><button class="q" type="button" id="wc">Zamknij</button></div><p class="sub" id="wm" role="status"></p><div id="wr2"></div>
+<button type="button" id="wg" style="width:100%;margin-top:12px">Użyj mojej lokalizacji</button><p class="sub">Zrób to w domu. Położenie zapisze się raz i nie będzie śledzone.</p>
+<label>Albo wpisz miejscowość<input id="wq" maxlength="60" autocomplete="off"></label><div class="row"><button>Szukaj</button><button class="q" type="button" id="wo">Wyłącz pogodę</button><button class="q" type="button" id="wc">Zamknij</button></div><p class="sub" id="wm" role="status"></p><div id="wr2"></div>
 <p class="sub">Dane pogodowe: <a href="https://open-meteo.com/">Open-Meteo.com</a>, licencja CC BY 4.0</p></form></dialog>
 <dialog id="who"><h2>Który to czujnik?</h2><p id="wr"></p><div id="wb"></div></dialog>
 <script>
@@ -447,10 +448,17 @@ $('sd').onclick = () => { if ($('sd').textContent !== 'Usunąć z historią?') r
   delete data[s.id]; delete rt[s.id]; sensors = sensors.filter(x => x !== s); save(); $('set').close(); showNote(); draw(); };
 $('add').onclick = () => pick();
 $('ref').onclick = refresh;
-$('wxb').onclick = () => { $('wq').value = wx?.name || ''; $('wo').hidden = !wx; $('wm').textContent = ''; $('wr2').textContent = ''; $('wx').showModal(); };
+$('wxb').onclick = () => { $('wq').value = wx && wx.name !== 'Twoja okolica' ? wx.name : ''; $('wo').hidden = !wx; $('wm').textContent = ''; $('wr2').textContent = ''; $('wx').showModal(); };
 $('wc').onclick = () => $('wx').close();
 const setWx = p => { wx = p; wxd = { at: 0, v: {} }; wxe = ''; o24 = new Map(); mcache.clear(); keep('klimat.wx', wx); keep('klimat.wxd', wxd); NAT?.setWeather(JSON.stringify(wx || {})); tell(); drawRooms(); $('wx').close(); weather(true); };
 $('wo').onclick = () => setWx(null);
+const locate = async () => { if (window.klimatLocate) return (await window.klimatLocate()).split(',').map(Number);
+  if (!navigator.geolocation) throw new Error('Ta przeglądarka nie podaje lokalizacji.');
+  return new Promise((ok, no) => navigator.geolocation.getCurrentPosition(p => ok([p.coords.latitude, p.coords.longitude]), e => no(new Error(e.code === 1 ? 'Brak zgody na lokalizację.' : 'Nie udało się ustalić położenia.')), { timeout: 20000, maximumAge: 3600e3 })); };
+$('wg').onclick = async () => { $('wg').disabled = true; $('wm').textContent = 'Ustalam położenie…'; $('wr2').textContent = '';
+  try { const [lat, lon] = await locate(); if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('Nie udało się ustalić położenia.');
+    if ($('wx').open) setWx({ name: 'Twoja okolica', lat: Math.round(lat * 10) / 10, lon: Math.round(lon * 10) / 10 }); }
+  catch (e) { $('wm').textContent = e.message + ' Możesz wpisać miejscowość.'; } finally { $('wg').disabled = false; } };
 $('wf').onsubmit = async e => { e.preventDefault(); const q = $('wq').value.trim(); if (q.length < 2) return; $('wm').textContent = 'Szukam…'; $('wr2').textContent = '';
   try { const a = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=pl&format=json`); if (!a.ok) throw 0; const l = (await a.json()).results || [];
     $('wm').textContent = l.length ? 'Wybierz miejscowość:' : 'Nie znalazłem takiej miejscowości.';

@@ -15,6 +15,9 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -54,7 +57,7 @@ public final class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Gatt> links = new HashMap<>();
     private WebView web;
-    private int pickId;
+    private int pickId, locateId;
     private String csv = "";
     private AlertDialog picker;
 
@@ -88,6 +91,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if (code == 4) { if (coarse()) locate(); else endLocate(false, "Brak zgody na lokalizację."); return; }
         if (code != 2) return;
         if (allowed(this)) scan(); else endPick(false, "brak zgody na Bluetooth. Włącz ją w ustawieniach telefonu dla tej aplikacji.");
     }
@@ -144,10 +148,47 @@ public final class MainActivity extends Activity {
         sc.startScan(null, new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb);
     }
 
+    /* ---------- jednorazowe, przybliżone położenie dla pogody ---------- */
+
+    private boolean coarse() { return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED; }
+    private void endLocate(boolean ok, String v) { int id = locateId; locateId = 0; reply(id, ok, v); }
+    private void located(Location l) { endLocate(true, l.getLatitude() + "," + l.getLongitude()); }
+
+    @SuppressWarnings("deprecation")
+    private void locate() {
+        int id = locateId;
+        LocationManager lm = getSystemService(LocationManager.class);
+        Location best = null;
+        String live = null;
+        for (String p : lm.getProviders(true)) {
+            try {
+                Location l = lm.getLastKnownLocation(p);
+                if (l != null && System.currentTimeMillis() - l.getTime() < 3600_000L && (best == null || l.getTime() > best.getTime())) best = l;
+            } catch (SecurityException ignored) { continue; } // sam GPS wymaga dokładnej lokalizacji
+            if (p.equals("fused") || (live == null && p.equals(LocationManager.NETWORK_PROVIDER))) live = p;
+        }
+        if (best != null) { located(best); return; }
+        if (live == null) { endLocate(false, "Włącz lokalizację w telefonie."); return; }
+        LocationListener ll = new LocationListener() {
+            @Override public void onLocationChanged(Location l) { if (locateId == id && id != 0) located(l); }
+            @Override public void onStatusChanged(String p, int s, Bundle b) { }
+            @Override public void onProviderEnabled(String p) { }
+            @Override public void onProviderDisabled(String p) { }
+        };
+        try { lm.requestSingleUpdate(live, ll, Looper.getMainLooper()); } catch (RuntimeException e) { endLocate(false, "Nie udało się ustalić położenia."); return; }
+        main.postDelayed(() -> { lm.removeUpdates(ll); if (locateId == id && id != 0) endLocate(false, "Nie udało się ustalić położenia."); }, 20_000);
+    }
+
     /* ---------- polecenia ze strony ---------- */
 
     private void run(int id, String m, JSONArray a) throws JSONException {
         if (m.equals("pick")) { pick(id); return; }
+        if (m.equals("locate")) {
+            endLocate(false, "Przerwano.");
+            locateId = id;
+            if (coarse()) locate(); else requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, 4);
+            return;
+        }
         String mac = a.getString(0);
         Gatt g = links.get(mac);
         if (m.equals("disconnect")) { if (g != null) g.close(); links.remove(mac); return; }

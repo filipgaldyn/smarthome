@@ -2,7 +2,7 @@
 (() => {
   const N = window.KlimatNative, wait = new Map(), devs = new Map(); let seq = 0;
   const call = (m, ...a) => new Promise((ok, no) => {
-    const id = ++seq, to = m === 'pick' ? 0 : setTimeout(() => { if (wait.delete(id)) no(new Error('czujnik nie odpowiada.')); }, 38000);
+    const id = ++seq, to = m === 'pick' || m === 'locate' ? 0 : setTimeout(() => { if (wait.delete(id)) no(new Error('czujnik nie odpowiada.')); }, 38000);
     wait.set(id, { ok, no, to }); N.call(id, m, JSON.stringify(a));
   });
   const view = hex => new DataView(Uint8Array.from(hex.match(/../g) || [], x => parseInt(x, 16)).buffer);
@@ -26,6 +26,7 @@
     op(m, ...a) { const p = this.q.then(() => call(m, this.id, ...a)); this.q = p.catch(() => {}); return p; } // Android robi jedną operację naraz
     lost() { if (!this.gatt.connected) return; this.gatt.connected = false; this.dispatchEvent(new Event('gattserverdisconnected')); }
   }
+  window.klimatLocate = () => call('locate');
   const dev = id => { if (!devs.has(id)) devs.set(id, new Dev(id)); return devs.get(id); };
   window.__n = {
     res(id, good, v) { const w = wait.get(id); if (!w) return; wait.delete(id); clearTimeout(w.to); good ? w.ok(v) : w.no(v === 'cancel' ? new DOMException('', 'NotFoundError') : new Error(v)); },
