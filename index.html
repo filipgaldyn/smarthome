@@ -29,14 +29,16 @@ button.q{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px va
 .room{border-radius:20px;padding:16px 18px 14px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .top h2{overflow-wrap:anywhere}
-.top button{background:transparent;color:var(--ink);padding:0 4px;text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.top h2{flex:1}.top button{background:transparent;color:var(--ink);padding:0;width:44px;margin-right:-10px}.top button svg{width:24px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.bat{display:flex;align-items:center;gap:5px;font-size:13px;font-variant-numeric:tabular-nums}.bat svg{width:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}.bat .f{fill:currentColor;stroke:none}
 .nums{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
 .t{font-size:68px;line-height:1.05;font-weight:700;letter-spacing:-.03em}.h{font-size:36px;font-weight:600}
 .t small,.h small{font-size:.45em;font-weight:600;letter-spacing:0;margin-left:3px}
 .sub{font-size:14px;margin:4px 0 0}
-.alert{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--card);color:var(--bad);font-weight:600;font-size:15px}
+.warn{margin:4px 0 0;font-size:14px;font-weight:600}
+.risk{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin-top:12px;padding:0 14px;background:color-mix(in srgb,var(--card) 45%,transparent);color:var(--ink);font-size:15px;text-align:left}.risk.hi{background:var(--card);color:var(--bad)}
 .room .go{margin-top:12px;width:100%}
-#wxl{margin:-16px 0 26px}.list button{display:block;width:100%;margin-top:8px;text-align:left}.list h3{margin:20px 0 0;font-size:16px}.hint{margin:10px 0 0;font-weight:600;font-size:15px}#lgl{list-style:none;margin:12px 0 0;padding:0;max-height:50vh;overflow:auto;font-size:14px}#lgl li{padding:8px 0;border-top:1px solid var(--line)}
+#wxl{margin:-16px 0 26px}.list button{display:block;width:100%;margin-top:8px;text-align:left}.list h3{margin:20px 0 0;font-size:16px}dl{margin:0}dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}dt{color:var(--mut)}dd{margin:0;font-weight:600;white-space:nowrap}#ya{font-weight:600}#lgl{list-style:none;margin:12px 0 0;padding:0;max-height:50vh;overflow:auto;font-size:14px}#lgl li{padding:8px 0;border-top:1px solid var(--line)}
 #wr2 button{display:block;width:100%;margin-top:8px}a{color:inherit}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 26px}.tools button{flex:1 1 auto}
 .seg{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:14px;margin:12px 0}
@@ -85,6 +87,7 @@ input,select{width:100%;min-height:46px;border:1.5px solid var(--line);border-ra
 <div class="list" id="files"><h3>Dane</h3><button class="q" id="bks" type="button">Zapisz kopię danych</button><button class="q" id="bkl" type="button">Wczytaj kopię danych</button><button class="q" id="csv" type="button">Zapisz CSV do arkusza</button></div>
 <input id="bkf" type="file" hidden><div class="row"><button type="button" id="mx">Zamknij</button></div></dialog>
 <dialog id="log"><h2>Dziennik pracy w tle</h2><p class="sub" id="lgs"></p><ul id="lgl"></ul><div class="row"><button type="button" id="lgx">Zamknij</button></div></dialog>
+<dialog id="why"><h2 id="yh"></h2><p id="yt"></p><dl id="yl"></dl><p id="ya"></p><p class="sub">To szacunek. Temperatura ściany jest wyliczona, a nie zmierzona.</p><div class="row"><button type="button" id="yx">Zamknij</button><button class="q" type="button" id="ys">Ustawienia czujnika</button></div></dialog>
 <dialog id="set"><form id="sf"><h2>Ustawienia czujnika</h2>
 <label>Nazwa<input id="fn" maxlength="24" required></label>
 <div class="two"><label>Alert poniżej °C<input id="ftl" type="number" step="0.5" inputmode="decimal"></label><label>Alert powyżej °C<input id="fth" type="number" step="0.5" inputmode="decimal"></label>
@@ -150,13 +153,12 @@ const wallKey = s => [s.id, s.drop, s.k, wx?.lat, wx?.lon, wxd.at].join();
 function wallOf(s, p, key) { const c = walls.get(p); if (c && c.key === key) return c.v;
   const T = (p.tn + p.tx) / 2, v = wx && out24(p.t) === null ? undefined : wallRh(T, (p.hn + p.hx) / 2, dropAt(s, p.t, T)); walls.set(p, { key, v }); return v; }
 // Do jakiej wilgotności zejść, żeby przy ścianie było do 70%, i czy wietrzenie teraz pomoże
-function hint(s, t, h, at) {
-  if (t === undefined || Date.now() - at > 2 * HOUR) return '';
-  const goal = Math.max(40, Math.min(60, Math.floor(70 * svp(t - dropAt(s, Date.now(), t)) / svp(t))));
-  if (h <= goal) return mould(s).lvl ? `Teraz jest dobrze (cel: do ${goal}%). Ryzyko będzie spadać przez kilka dni.` : '';
-  const o = outNow(), orh = outNow('r'); if (o === null || orh === null) return `Cel: do ${goal}%.`;
-  const gain = h - orh * svp(o) / svp(t); // o ile suchsze byłoby powietrze z dworu ogrzane do temperatury pokoju
-  return `Cel: do ${goal}%. ` + (gain >= 15 ? 'Wietrz teraz 5–10 minut, powietrze na dworze jest dużo suchsze.' : gain >= 5 ? 'Wietrzenie teraz trochę pomoże.' : 'Wietrzenie teraz nie osuszy powietrza.');
+function advice(s, t, h, at) {
+  if (t === undefined || Date.now() - at > 2 * HOUR) return null;
+  const goal = Math.max(40, Math.min(60, Math.floor(70 * svp(t - dropAt(s, Date.now(), t)) / svp(t)))), o = outNow(), orh = outNow('r');
+  // o ile suchsze byłoby powietrze z dworu ogrzane do temperatury pokoju
+  const gain = o === null || orh === null ? null : h - orh * svp(o) / svp(t);
+  return { goal, over: h > goal, air: gain === null ? null : gain >= 15 ? 2 : gain >= 5 ? 1 : 0 };
 }
 function mould(s) {
   const now = Date.now(), key = [s.drop, s.k, wx?.lat, wx?.lon, wxd.at].join(), old = mcache.get(s.id); if (old && now - old.at < 600e3 && old.key === key) return old;
@@ -364,23 +366,41 @@ const alerts = s => { const r = R(s), t = r.t ?? s.lt, h = r.h ?? s.lh, mv = r.m
   if (on(s.hl) && h < s.hl) a.push('za sucho'); if (on(s.hh) && h > s.hh) a.push('za wilgotno');
   if (mv && batt(mv) < 15) a.push('słaba bateria'); return a; };
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'przed chwilą' : m < 60 ? `${m} min temu` : m < 1440 ? `${Math.round(m / 60)} godz. temu` : new Date(t).toLocaleDateString('pl-PL'); };
+let shown = '', held = false; // nie podmieniamy kart pod palcem
 function drawRooms() {
-  $('rooms').innerHTML = sensors.map(s => {
+  const html = sensors.map(s => {
     const r = R(s), t = r.t ?? s.lt, h = r.h ?? s.lh, mv = r.mv ?? s.lm, at = r.at ?? s.la, has = t !== undefined, a = alerts(s);
     const m = mould(s);
-    const st = r.msg || { on: 'Na żywo' + (r.at ? ', ' + new Date(r.at).toLocaleTimeString('pl-PL') : ''), link: 'Łączę…', lost: r.ever ? 'Utracono połączenie, ponawiam' : 'Szukam czujnika…', off: at ? 'Ostatni odczyt ' + ago(at) : 'Brak odczytu' }[r.st];
-    return `<article class="room" style="background:var(--p${s.c})"><div class="top"><h2>${esc(s.name)}</h2><button type="button" data-set="${esc(s.id)}" aria-label="Ustawienia: ${esc(s.name)}">Ustawienia</button></div>
+    const st = r.msg || { on: 'Na żywo', link: 'Łączę…', lost: r.ever ? 'Utracono połączenie, ponawiam' : 'Szukam czujnika…', off: at ? 'Odczyt ' + ago(at) : 'Brak odczytu' }[r.st];
+    const v = advice(s, t, h, at), tip = !v?.over ? '' : v.air === 2 ? 'Wietrz teraz 5–10 min' : v.air === 1 ? 'Wietrzenie trochę pomoże' : `Cel: do ${v.goal}%`, pc = mv ? batt(mv) : null;
+    return `<article class="room" style="background:var(--p${s.c})"><div class="top"><h2>${esc(s.name)}</h2>${pc === null ? '' : `<span class="bat" aria-label="Bateria ok. ${pc}%"><svg viewBox="0 0 26 12" aria-hidden="true"><rect x=".75" y=".75" width="21.5" height="10.5" rx="2.5"/><path d="M24.5 4v4"/><rect class="f" x="2.5" y="2.5" width="${(18 * pc / 100).toFixed(1)}" height="7" rx="1"/></svg>${pc}%</span>`}<button type="button" data-set="${esc(s.id)}" aria-label="Ustawienia: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button></div>
 <div class="nums"><span class="t">${has ? nf(t) : '–'}<small>°C</small></span><span class="h">${has ? h : '–'}<small>%</small></span></div>
-<p class="sub">${esc(st)}${has ? ` · punkt rosy ${nf(dew(t, h))} °C` : ''}${mv ? ` · bateria ok. ${batt(mv)}%` : ''}</p>
-${m.lvl === 2 ? `<p class="alert">⚠ Wysokie ryzyko pleśni: ok. ${Math.round(m.v)}% przy zimnej ścianie</p>` : `<p class="sub">Ryzyko pleśni: ${m.ok ? `${m.lvl ? 'podwyższone' : 'niskie'}, ok. ${Math.round(m.v)}% przy zimnej ścianie` : `za mało danych (${m.n} z ${NEED} godz.)`}</p>`}
-${(x => x ? `<p class="hint">${x}</p>` : '')(hint(s, t, h, at))}
-${a.length ? `<p class="alert">⚠ Uwaga: ${a.join(', ')}</p>` : ''}${(r.st === 'off' || r.st === 'lost') && !demo ? `<button class="go" type="button" data-go="${esc(s.id)}">Połącz</button>` : ''}</article>`; }).join('');
+<p class="sub">${esc(st)}${tip ? ` · <b>${tip}</b>` : ''}</p>
+${a.length ? `<p class="warn">⚠ ${esc(a.join(', ').replace(/^./, c => c.toUpperCase()))}</p>` : ''}
+<button type="button" class="risk${m.lvl === 2 ? ' hi' : ''}" data-why="${esc(s.id)}"><span>${m.ok ? ['Niskie ryzyko pleśni', 'Podwyższone ryzyko pleśni', '⚠ Wysokie ryzyko pleśni'][m.lvl] : 'Ryzyko pleśni: zbieram dane'}</span><span aria-hidden="true">›</span></button>${(r.st === 'off' || r.st === 'lost') && !demo ? `<button class="go" type="button" data-go="${esc(s.id)}">Połącz</button>` : ''}</article>`; }).join('');
+  if (html !== shown && !held) $('rooms').innerHTML = shown = html;
   if (NAT) { const last = NAT.lastCheck(); $('bg').hidden = !sensors.length;
     $('bgt').textContent = `Sprawdzanie w tle co ok. 30 min. ${last ? 'Ostatni odczyt ' + ago(last) + '.' : 'Udanego odczytu jeszcze nie było.'} Wersja ${NAT.version()}`; }
   const o = outNow(); $('wxl').hidden = !wx || !sensors.length;
   if (wx) $('wxl').innerHTML = (o === null ? esc(wxe || 'Pobieram pogodę…') : `Na dworze ${nf(o)} °C, ${esc(wx.name)}.${wxe && Date.now() - wxd.at > 3 * HOUR ? ' ' + esc(wxe) : ''}`) + ' Pogoda: <a href="https://open-meteo.com/">Open-Meteo.com</a>';
   $('tools').hidden = !sensors.length || demo;
   const start = !sensors.length || (demo && !!BT); $('add').hidden = !start; $('mb').hidden = start; $('add2').hidden = demo || sensors.length >= 3; $('files').hidden = demo;
+}
+// Uzasadnienie oceny, otwierane z kafelka
+function why(s) {
+  const r = R(s), t = r.t ?? s.lt, h = r.h ?? s.lh, at = r.at ?? s.la, m = mould(s), v = advice(s, t, h, at), now = Date.now(), o = out24(now), row = [];
+  $('yh').textContent = s.name + ': ' + (m.ok ? ['niskie', 'podwyższone', 'wysokie'][m.lvl] + ' ryzyko pleśni' : 'ryzyko pleśni');
+  $('yt').textContent = !m.ok ? `Do oceny potrzeba ${NEED} godzin pomiarów, mam ${m.n}.`
+    : `Przy najzimniejszym miejscu ściany było średnio ok. ${Math.round(m.v)}% wilgotności w ostatnich 7 dniach. Od 70% ryzyko jest podwyższone, od 80% wysokie.`;
+  if (t !== undefined) { const d = dropAt(s, now, t);
+    row.push(['Powietrze w pokoju', `${nf(t)} °C, ${h}%`], ['Szacunek przy ścianie', `${nf(t - d)} °C, ${Math.round(wallRh(t, h, d))}%`]);
+    if (o !== null) row.push(['Na dworze, średnio z doby', nf(o) + ' °C']); row.push(['Punkt rosy', nf(dew(t, h)) + ' °C'], ['Ostatni odczyt', new Date(at).toLocaleTimeString('pl-PL')]); }
+  if (v) row.push(['Cel wilgotności', `do ${v.goal}%`]);
+  $('yl').innerHTML = row.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('ya').textContent = !v ? '' : !v.over ? (m.lvl ? 'Teraz wilgotność jest dobra. Ryzyko spadnie w ciągu kilku dni, bo to średnia z tygodnia.' : 'Wilgotność jest dobra, nic nie musisz robić.')
+    : v.air === null ? (wx ? 'Nie mam teraz danych o pogodzie.' : 'Włącz pogodę w Menu, a powiem, czy wietrzenie pomoże.')
+    : ['Wietrzenie teraz nie osuszy powietrza, na dworze jest zbyt wilgotno.', 'Wietrzenie teraz trochę pomoże.', 'Wietrz teraz 5–10 minut. Powietrze na dworze jest dużo suchsze.'][v.air];
+  $('ys').onclick = () => { $('why').close(); openSet(s); }; $('why').showModal();
 }
 function buckets(s, from, to, w) {
   const m = new Map(); let l = [...(data[s.id] || new Map()).values()].filter(p => p.t >= from - HOUR && p.t <= to);
@@ -476,6 +496,7 @@ $('sd').onclick = () => { if ($('sd').textContent !== 'Usunąć z historią?') r
 $('add').onclick = () => pick(); $('add2').onclick = () => pick();
 $('mb').onclick = () => { drawRooms(); $('menu').showModal(); }; $('mx').onclick = () => $('menu').close();
 $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id !== 'wake') $('menu').close(); }, true);
+$('yx').onclick = () => $('why').close();
 $('lgx').onclick = () => $('log').close();
 $('bgl').onclick = () => { let l = [], i = {}; try { l = JSON.parse(NAT.log()); i = JSON.parse(NAT.jobInfo()); } catch {}
   $('lgs').textContent = `Sprawdzanie jest ${i.planned ? 'zaplanowane' : 'niezaplanowane, uruchom aplikację ponownie'}. Oszczędzanie baterii ${i.free ? 'nie ogranicza aplikacji.' : 'może opóźniać odczyty. Zmienisz to w Ustawieniach baterii.'}`;
@@ -525,7 +546,9 @@ $('wf').onsubmit = async e => { e.preventDefault(); const q = $('wq').value.trim
 if (NAT) { let y0 = null; // w aplikacji: pociągnięcie w dół na samej górze
   addEventListener('touchstart', e => { y0 = scrollY <= 0 && e.touches.length === 1 && !document.querySelector('dialog[open]') ? e.touches[0].clientY : null; }, { passive: true });
   addEventListener('touchend', e => { if (y0 !== null && scrollY <= 0 && e.changedTouches[0].clientY - y0 > 110) refresh(); y0 = null; }, { passive: true }); }
-$('rooms').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.set) openSet(sensors.find(s => s.id === b.dataset.set)); else if (b.dataset.go) pick(b.dataset.go); };
+$('rooms').addEventListener('pointerdown', () => { held = true; });
+for (const x of ['pointerup', 'pointercancel']) addEventListener(x, () => { if (held) setTimeout(() => { held = false; drawRooms(); }, 50); });
+$('rooms').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.set) openSet(sensors.find(s => s.id === b.dataset.set)); else if (b.dataset.why) why(sensors.find(s => s.id === b.dataset.why)); else if (b.dataset.go) pick(b.dataset.go); };
 $('seg').onclick = e => { if (span(e.target)) { days = span(e.target); back = 0; drawHist(); } };
 $('prev').onclick = () => { back++; drawHist(); }; $('next').onclick = () => { back = Math.max(0, back - 1); drawHist(); };
 $('csv').onclick = () => { const rows = ['czas;czujnik;temp_min;temp_max;wilg_min;wilg_max'];
