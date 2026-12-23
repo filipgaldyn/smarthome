@@ -50,6 +50,15 @@ final class Store {
         prefs(c).edit().putString("readings", out.toString()).apply();
     }
 
+    /** Dziennik pracy w tle: ostatnie 60 wpisów. */
+    static synchronized void log(Context c, String text) {
+        try {
+            JSONArray old = array(c, "log"), out = new JSONArray();
+            for (int i = Math.max(0, old.length() - 59); i < old.length(); i++) out.put(old.get(i));
+            prefs(c).edit().putString("log", out.put(new JSONObject().put("at", System.currentTimeMillis()).put("m", text)).toString()).apply();
+        } catch (JSONException ignored) { }
+    }
+
     static final class Reading {
         final long at = System.currentTimeMillis();
         final double temp; final int hum, mv;

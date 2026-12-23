@@ -36,8 +36,8 @@ button.q{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px va
 .sub{font-size:14px;margin:4px 0 0}
 .alert{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--card);color:var(--bad);font-weight:600;font-size:15px}
 .room .go{margin-top:12px;width:100%}
-#wxl{margin:-16px 0 26px}#wr2 button{display:block;width:100%;margin-top:8px}a{color:inherit}
-#bg{margin:-14px 0 26px}#bg .row{margin-top:8px}
+#wxl{margin:-16px 0 26px}.list button{display:block;width:100%;margin-top:8px;text-align:left}.list h3{margin:20px 0 0;font-size:16px}.hint{margin:10px 0 0;font-weight:600;font-size:15px}#lgl{list-style:none;margin:12px 0 0;padding:0;max-height:50vh;overflow:auto;font-size:14px}#lgl li{padding:8px 0;border-top:1px solid var(--line)}
+#wr2 button{display:block;width:100%;margin-top:8px}a{color:inherit}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 26px}.tools button{flex:1 1 auto}
 .seg{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:14px;margin:12px 0}
 .seg button{flex:1 1 auto;background:transparent;color:var(--ink);padding:0 4px;font-size:15px}.seg button[aria-pressed=true]{background:var(--card)}
@@ -60,13 +60,12 @@ input,select{width:100%;min-height:46px;border:1.5px solid var(--line);border-ra
 </style>
 </head>
 <body>
-<header><h1>Klimat w domu</h1><button id="add" type="button">Dodaj czujnik</button></header>
+<header><h1>Klimat w domu</h1><button id="add" type="button">Dodaj czujnik</button><button id="mb" class="q" type="button" hidden>Menu</button></header>
 <main>
 <div id="note" role="status" hidden></div>
 <section id="rooms" aria-label="Czujniki"></section>
-<div class="tools" id="tools"><button class="q" id="ref" type="button">Odśwież</button><button class="q" id="wake" type="button" aria-pressed="false">Nie wygaszaj ekranu</button><button class="q" id="csv" type="button">Zapisz CSV</button><button class="q" id="wxb" type="button">Pogoda</button></div>
+<div class="tools" id="tools"><button class="q" id="ref" type="button">Odśwież</button></div>
 <p class="sub" id="wxl" hidden></p>
-<div id="bg" hidden><p class="sub" id="bgt"></p><div class="row"><button class="q" id="bgo" type="button">Powiadomienia</button><button class="q" id="bgw" type="button">Dodaj widżet</button><button class="q" id="bgb" type="button">Ustawienia baterii</button></div></div>
 <section id="hist" hidden>
 <h2>Historia</h2>
 <div class="seg" id="seg"><button type="button" data-h="1">1 h</button><button type="button" data-h="4">4 h</button><button type="button" data-d="1">Doba</button><button type="button" data-d="7" aria-label="Tydzień">Tydz.</button><button type="button" data-d="30" aria-label="Miesiąc">Mies.</button><button type="button" data-d="365">Rok</button></div>
@@ -74,10 +73,18 @@ input,select{width:100%;min-height:46px;border:1.5px solid var(--line);border-ra
 <div class="key" id="key"></div>
 <div class="chart"><h3>Temperatura, °C</h3><svg id="ct" role="img" aria-label="Wykres temperatury"></svg><div class="tip" hidden></div></div>
 <div class="chart"><h3>Wilgotność, %</h3><svg id="ch" role="img" aria-label="Wykres wilgotności"></svg><div class="tip" hidden></div></div>
+<div class="chart"><h3>Wilgotność przy zimnej ścianie, %</h3><svg id="cw" role="img" aria-label="Wykres szacowanej wilgotności przy zimnej ścianie"></svg><div class="tip" hidden></div></div>
+<p class="sub">Szacunek do oceny ryzyka pleśni. Powyżej 80% przez dłuższy czas robi się groźnie. Po wietrzeniu linia powinna spaść.</p>
 <p class="sub" id="saved"></p>
 <details><summary>Dzienne minima i maksima</summary><table><thead><tr><th>Dzień</th><th>Czujnik</th><th>Temp. °C</th><th>Wilg. %</th></tr></thead><tbody id="days"></tbody></table></details>
 </section>
 </main>
+<dialog id="menu"><h2>Menu</h2>
+<div class="list"><button class="q" id="add2" type="button">Dodaj czujnik</button><button class="q" id="wxb" type="button">Pogoda</button><button class="q" id="wake" type="button" aria-pressed="false">Nie wygaszaj ekranu</button></div>
+<div id="bg" class="list" hidden><h3>Praca w tle</h3><p class="sub" id="bgt"></p><button class="q" id="bgo" type="button">Powiadomienia</button><button class="q" id="bgw" type="button">Dodaj widżet</button><button class="q" id="bgb" type="button">Ustawienia baterii</button><button class="q" id="bgl" type="button">Dziennik pracy w tle</button></div>
+<div class="list" id="files"><h3>Dane</h3><button class="q" id="bks" type="button">Zapisz kopię danych</button><button class="q" id="bkl" type="button">Wczytaj kopię danych</button><button class="q" id="csv" type="button">Zapisz CSV do arkusza</button></div>
+<input id="bkf" type="file" hidden><div class="row"><button type="button" id="mx">Zamknij</button></div></dialog>
+<dialog id="log"><h2>Dziennik pracy w tle</h2><p class="sub" id="lgs"></p><ul id="lgl"></ul><div class="row"><button type="button" id="lgx">Zamknij</button></div></dialog>
 <dialog id="set"><form id="sf"><h2>Ustawienia czujnika</h2>
 <label>Nazwa<input id="fn" maxlength="24" required></label>
 <div class="two"><label>Alert poniżej °C<input id="ftl" type="number" step="0.5" inputmode="decimal"></label><label>Alert powyżej °C<input id="fth" type="number" step="0.5" inputmode="decimal"></label>
@@ -122,19 +129,34 @@ const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 function out24(t) { const h = Math.floor(t / HOUR); if (!wx) return null; if (o24.has(h)) return o24.get(h);
   let sum = 0, n = 0; for (let q = h - 23; q <= h; q++) { const v = wxd.v[q]; if (typeof v === 'number') { sum += v; n++; } }
   const r = n >= 12 ? sum / n : null; o24.set(h, r); return r; }
-function outNow() { if (!wx) return null; const h = Math.floor(Date.now() / HOUR); return wxd.v[h] ?? wxd.v[h - 1] ?? null; }
+function outNow(k = 'v') { if (!wx) return null; const h = Math.floor(Date.now() / HOUR), m = wxd[k] || {}; return m[h] ?? m[h - 1] ?? null; }
 const dropAt = (s, t, tin) => { const o = out24(t); return o === null ? s.drop ?? 4 : Math.max(0, (s.k ?? K) * (tin - o)); };
 async function weather(force) {
-  if (!wx || (!force && Date.now() - wxd.at < HOUR)) return;
+  if (!wx || (!force && wxd.r && Date.now() - wxd.at < HOUR)) return;
   const stop = new AbortController(), to = setTimeout(() => stop.abort(), 10000), place = wx;
   try {
-    const q = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&hourly=temperature_2m&past_days=9&forecast_days=1&timeformat=unixtime`, { signal: stop.signal });
-    if (!q.ok) throw new Error(q.status); const h = (await q.json()).hourly, v = {};
-    h.time.forEach((t, n) => { const x = h.temperature_2m[n]; if (typeof x === 'number') v[Math.floor(t / 3600)] = x; });
+    const q = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&hourly=temperature_2m,relative_humidity_2m&past_days=${wxd.r && Date.now() - wxd.at < 7 * DAY ? 9 : 92}&forecast_days=1&timeformat=unixtime`, { signal: stop.signal });
+    if (!q.ok) throw new Error(q.status); const h = (await q.json()).hourly, v = {}, r = {};
+    h.time.forEach((t, n) => { const x = h.temperature_2m[n]; const y = h.relative_humidity_2m?.[n], k = Math.floor(t / 3600); if (typeof x === 'number') v[k] = x; if (typeof y === 'number') r[k] = y; });
     if (!Object.keys(v).length) throw new Error('pusto');
-    if (place !== wx) return; wxd = { at: Date.now(), v }; wxe = ''; keep('klimat.wxd', wxd);
+    if (place !== wx) return; const min = Date.now() / HOUR - 400 * 24, join = (a, b) => Object.fromEntries(Object.entries({ ...a, ...b }).filter(([k]) => k > min));
+    wxd = { at: Date.now(), v: join(wxd.v, v), r: join(wxd.r, r) }; wxe = ''; keep('klimat.wxd', wxd);
   } catch { wxe = 'Nie udało się pobrać pogody.'; } finally { clearTimeout(to); }
-  o24 = new Map(); mcache.clear(); tell(); drawRooms();
+  o24 = new Map(); mcache.clear(); tell(); draw();
+}
+// Wilgotność przy ścianie dla jednego pomiaru; bez pogody z tamtego dnia nie zgadujemy
+let walls = new WeakMap();
+const wallKey = s => [s.id, s.drop, s.k, wx?.lat, wx?.lon, wxd.at].join();
+function wallOf(s, p, key) { const c = walls.get(p); if (c && c.key === key) return c.v;
+  const T = (p.tn + p.tx) / 2, v = wx && out24(p.t) === null ? undefined : wallRh(T, (p.hn + p.hx) / 2, dropAt(s, p.t, T)); walls.set(p, { key, v }); return v; }
+// Do jakiej wilgotności zejść, żeby przy ścianie było do 70%, i czy wietrzenie teraz pomoże
+function hint(s, t, h, at) {
+  if (t === undefined || Date.now() - at > 2 * HOUR) return '';
+  const goal = Math.max(40, Math.min(60, Math.floor(70 * svp(t - dropAt(s, Date.now(), t)) / svp(t))));
+  if (h <= goal) return mould(s).lvl ? `Teraz jest dobrze (cel: do ${goal}%). Ryzyko będzie spadać przez kilka dni.` : '';
+  const o = outNow(), orh = outNow('r'); if (o === null || orh === null) return `Cel: do ${goal}%.`;
+  const gain = h - orh * svp(o) / svp(t); // o ile suchsze byłoby powietrze z dworu ogrzane do temperatury pokoju
+  return `Cel: do ${goal}%. ` + (gain >= 15 ? 'Wietrz teraz 5–10 minut, powietrze na dworze jest dużo suchsze.' : gain >= 5 ? 'Wietrzenie teraz trochę pomoże.' : 'Wietrzenie teraz nie osuszy powietrza.');
 }
 function mould(s) {
   const now = Date.now(), key = [s.drop, s.k, wx?.lat, wx?.lon, wxd.at].join(), old = mcache.get(s.id); if (old && now - old.at < 600e3 && old.key === key) return old;
@@ -351,20 +373,23 @@ function drawRooms() {
 <div class="nums"><span class="t">${has ? nf(t) : '–'}<small>°C</small></span><span class="h">${has ? h : '–'}<small>%</small></span></div>
 <p class="sub">${esc(st)}${has ? ` · punkt rosy ${nf(dew(t, h))} °C` : ''}${mv ? ` · bateria ok. ${batt(mv)}%` : ''}</p>
 ${m.lvl === 2 ? `<p class="alert">⚠ Wysokie ryzyko pleśni: ok. ${Math.round(m.v)}% przy zimnej ścianie</p>` : `<p class="sub">Ryzyko pleśni: ${m.ok ? `${m.lvl ? 'podwyższone' : 'niskie'}, ok. ${Math.round(m.v)}% przy zimnej ścianie` : `za mało danych (${m.n} z ${NEED} godz.)`}</p>`}
+${(x => x ? `<p class="hint">${x}</p>` : '')(hint(s, t, h, at))}
 ${a.length ? `<p class="alert">⚠ Uwaga: ${a.join(', ')}</p>` : ''}${(r.st === 'off' || r.st === 'lost') && !demo ? `<button class="go" type="button" data-go="${esc(s.id)}">Połącz</button>` : ''}</article>`; }).join('');
   if (NAT) { const last = NAT.lastCheck(); $('bg').hidden = !sensors.length;
-    $('bgt').textContent = `Sprawdzanie w tle co ok. 30 min. ${last ? 'Ostatni odczyt ' + ago(last) + '.' : 'Jeszcze się nie odbyło.'} Wersja ${NAT.version()}`; }
+    $('bgt').textContent = `Sprawdzanie w tle co ok. 30 min. ${last ? 'Ostatni odczyt ' + ago(last) + '.' : 'Udanego odczytu jeszcze nie było.'} Wersja ${NAT.version()}`; }
   const o = outNow(); $('wxl').hidden = !wx || !sensors.length;
   if (wx) $('wxl').innerHTML = (o === null ? esc(wxe || 'Pobieram pogodę…') : `Na dworze ${nf(o)} °C, ${esc(wx.name)}.${wxe && Date.now() - wxd.at > 3 * HOUR ? ' ' + esc(wxe) : ''}`) + ' Pogoda: <a href="https://open-meteo.com/">Open-Meteo.com</a>';
-  $('tools').hidden = !sensors.length; $('add').hidden = sensors.length >= 3 && !demo;
+  $('tools').hidden = !sensors.length || demo;
+  const start = !sensors.length || (demo && !!BT); $('add').hidden = !start; $('mb').hidden = start; $('add2').hidden = demo || sensors.length >= 3; $('files').hidden = demo;
 }
 function buckets(s, from, to, w) {
   const m = new Map(); let l = [...(data[s.id] || new Map()).values()].filter(p => p.t >= from - HOUR && p.t <= to);
   if (w < HOUR) { // godzinowe min/max z pamięci czujnika tylko tam, gdzie nie ma dokładnych odczytów
     const wide = p => p.hr || p.tx - p.tn > .25 || p.hx - p.hn > 2, exact = l.filter(p => !wide(p));
     l = l.filter(p => !wide(p) || !exact.some(q => q.t > p.t - HOUR && q.t < p.t + 600e3)); }
-  for (const p of l) if (p.t >= from) { const k = Math.floor((p.t - from) / w), b = m.get(k);
-    if (!b) m.set(k, { k, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx }); else { b.tn = Math.min(b.tn, p.tn); b.tx = Math.max(b.tx, p.tx); b.hn = Math.min(b.hn, p.hn); b.hx = Math.max(b.hx, p.hx); } }
+  const key = wallKey(s);
+  for (const p of l) if (p.t >= from) { const k = Math.floor((p.t - from) / w), b = m.get(k), W = wallOf(s, p, key);
+    if (!b) m.set(k, { k, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx, wn: W, wx: W }); else { if (W !== undefined) { b.wn = Math.min(b.wn ?? W, W); b.wx = Math.max(b.wx ?? W, W); } b.tn = Math.min(b.tn, p.tn); b.tx = Math.max(b.tx, p.tx); b.hn = Math.min(b.hn, p.hn); b.hx = Math.max(b.hx, p.hx); } }
   return [...m.values()].sort((a, b) => a.k - b.k);
 }
 const span = b => b.dataset.h ? b.dataset.h / 24 : +b.dataset.d;
@@ -379,16 +404,17 @@ function drawHist() {
   $('per').textContent = days < 1 ? `${df(to)}, ${hh(from)}–${hh(to)}` : `${df(from, days === 365)} – ${df(to, true)}`; $('prev').disabled = old >= from; $('next').disabled = !back;
   const sr = sensors.map(s => ({ s, b: buckets(s, from, to, w) }));
   chart($('ct'), sr, 'tn', 'tx', from, to, w, 1, '°C'); chart($('ch'), sr, 'hn', 'hx', from, to, w, 0, '%');
+  chart($('cw'), sr.map(({ s, b }) => ({ s, b: b.filter(q => q.wn !== undefined) })), 'wn', 'wx', from, to, w, 0, '%', 80);
   $('saved').textContent = demo ? '' : 'Zapisane w tym telefonie: ' + sensors.filter(s => data[s.id]?.size).map(s => { let m = Infinity; for (const t of data[s.id].keys()) if (t < m) m = t; return `${s.name} od ${new Date(m).toLocaleDateString('pl-PL')}`; }).join(', ') + '.';
   const dd = new Map();
   for (const s of sensors) for (const p of (data[s.id] || new Map()).values()) { if (p.t < from || p.t > to) continue; const d = new Date(p.t); d.setHours(0, 0, 0, 0); const k = +d + s.id, b = dd.get(k);
     if (!b) dd.set(k, { d: +d, s, tn: p.tn, tx: p.tx, hn: p.hn, hx: p.hx }); else { b.tn = Math.min(b.tn, p.tn); b.tx = Math.max(b.tx, p.tx); b.hn = Math.min(b.hn, p.hn); b.hx = Math.max(b.hx, p.hx); } }
   $('days').innerHTML = [...dd.values()].sort((a, b) => b.d - a.d).map(x => `<tr><td>${new Date(x.d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })}</td><td>${esc(x.s.name)}</td><td>${nf(x.tn)}–${nf(x.tx)}</td><td>${x.hn}–${x.hx}</td></tr>`).join('');
 }
-function chart(svg, sr, lo, hi, from, to, w, dec, unit) {
+function chart(svg, sr, lo, hi, from, to, w, dec, unit, ref) {
   const W = svg.clientWidth || 340, H = 200, L = 34, Rr = 8, T = 12, B = 26, all = sr.flatMap(x => x.b);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); if (!all.length) { svg.innerHTML = `<text x="${L}" y="90">Brak odczytów w tym okresie</text>`; svg.onpointermove = svg.onpointerdown = null; return; }
-  let a = Math.min(...all.map(b => b[lo])), z = Math.max(...all.map(b => b[hi])); const step = [1, 2, 5, 10, 20].find(q => (z - a) / q <= 4) || 25;
+  let a = Math.min(...all.map(b => b[lo])), z = Math.max(...all.map(b => b[hi])); if (ref) { a = Math.min(a, ref - 5); z = Math.max(z, ref + 2); } const step = [1, 2, 5, 10, 20].find(q => (z - a) / q <= 4) || 25;
   a = Math.floor(a / step) * step; z = Math.ceil(z / step) * step; if (a === z) z += step;
   const x = t => L + (t - from) / (to - from) * (W - L - Rr), y = v => T + (z - v) / (z - a) * (H - T - B), mid = b => Math.min(to, from + (b.k + .5) * w); let o = '';
   for (let v = a; v <= z; v += step) o += `<path d="M${L} ${y(v)}H${W - Rr}" stroke="var(--line)"/><text x="${L - 7}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
@@ -401,6 +427,7 @@ function chart(svg, sr, lo, hi, from, to, w, dec, unit) {
     for (const q of runs) { const c = `var(--c${s.c})`, P = (p, v) => `${x(mid(p)).toFixed(1)} ${y(v).toFixed(1)}`;
       if (q.length === 1) { o += `<circle cx="${x(mid(q[0]))}" cy="${y((q[0][lo] + q[0][hi]) / 2)}" r="4" fill="${c}"/>`; continue; }
       o += `<path d="M${q.map(p => P(p, p[hi])).join('L')}L${[...q].reverse().map(p => P(p, p[lo])).join('L')}Z" fill="${c}" opacity=".18"/><path d="M${q.map(p => P(p, (p[lo] + p[hi]) / 2)).join('L')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; } }
+  if (ref) o += `<path d="M${L} ${y(ref)}H${W - Rr}" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
   svg.innerHTML = o + `<path class="x" d="M0 ${T}V${H - B}" stroke="var(--mut)" visibility="hidden"/>`;
   const tip = svg.nextElementSibling, line = svg.querySelector('.x'), hide = () => { tip.hidden = true; line.setAttribute('visibility', 'hidden'); };
   svg.onpointerdown = svg.onpointermove = e => { const px = e.clientX - svg.getBoundingClientRect().left, t = from + (px - L) / (W - L - Rr) * (to - from), k = all.reduce((m, b) => Math.abs(mid(b) - t) < Math.abs(mid(m) - t) ? b : m), X = x(mid(k));
@@ -414,7 +441,7 @@ const say = t => { $('note').innerHTML = '<p></p>'; $('note').firstChild.textCon
 function showNote() {
   const n = $('note'); n.hidden = false;
   if (demo) n.innerHTML = `<p><b>To są przykładowe dane.</b> ${BT ? 'Dotknij „Dodaj czujnik”, żeby podłączyć swój.' : 'Ta przeglądarka nie daje stronie dostępu do Bluetooth. Otwórz ją w Chrome na Androidzie, pod adresem zaczynającym się od https.'}</p>`;
-  else if (!sensors.length) { n.innerHTML = '<p>Włącz Bluetooth, stań blisko jednego z czujników i dotknij „Dodaj czujnik”. Drugi dodasz tak samo.</p><button type="button" class="q" id="dm">Pokaż przykładowe dane</button>'; $('dm').onclick = startDemo; }
+  else if (!sensors.length) { n.innerHTML = '<p>Włącz Bluetooth, stań blisko jednego z czujników i dotknij „Dodaj czujnik”. Drugi dodasz tak samo.</p><button type="button" class="q" id="dm">Pokaż przykładowe dane</button> <button type="button" class="q" id="dr">Wczytaj kopię</button>'; $('dm').onclick = startDemo; $('dr').onclick = () => $('bkf').click(); }
   else n.hidden = true;
 }
 function startDemo() {
@@ -446,7 +473,37 @@ $('sd').onclick = () => { if ($('sd').textContent !== 'Usunąć z historią?') r
   const s = cur, r = R(s); r.want = false; try { r.dev?.gatt.disconnect(); } catch {}
   if (idb && !demo) idb.transaction('p', 'readwrite').objectStore('p').delete(IDBKeyRange.bound([s.id, 0], [s.id, Infinity]));
   delete data[s.id]; delete rt[s.id]; sensors = sensors.filter(x => x !== s); save(); $('set').close(); showNote(); draw(); };
-$('add').onclick = () => pick();
+$('add').onclick = () => pick(); $('add2').onclick = () => pick();
+$('mb').onclick = () => { drawRooms(); $('menu').showModal(); }; $('mx').onclick = () => $('menu').close();
+$('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id !== 'wake') $('menu').close(); }, true);
+$('lgx').onclick = () => $('log').close();
+$('bgl').onclick = () => { let l = [], i = {}; try { l = JSON.parse(NAT.log()); i = JSON.parse(NAT.jobInfo()); } catch {}
+  $('lgs').textContent = `Sprawdzanie jest ${i.planned ? 'zaplanowane' : 'niezaplanowane, uruchom aplikację ponownie'}. Oszczędzanie baterii ${i.free ? 'nie ogranicza aplikacji.' : 'może opóźniać odczyty. Zmienisz to w Ustawieniach baterii.'}`;
+  $('lgl').innerHTML = l.reverse().map(x => `<li><b>${esc(new Date(x.at).toLocaleString('pl-PL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }))}</b> ${esc(x.m)}</li>`).join('') || '<li>Jeszcze nic tu nie ma. Pierwszy wpis pojawi się, gdy Android uruchomi sprawdzanie.</li>'; $('log').showModal(); };
+const saveFile = (name, mime, text) => { if (NAT) return NAT.saveFile(name, mime, text);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+/* Kopia: ustawienia i wszystkie pomiary w jednym pliku JSON. Wczytanie dokłada brakujące dane i niczego nie kasuje. */
+$('bks').onclick = () => { const d = new Date(), p = [];
+  sensors.forEach((s, n) => { for (const q of (data[s.id] || new Map()).values()) p.push([n, q.t, q.tn, q.tx, q.hn, q.hx, q.hr ? 1 : 0]); });
+  saveFile(`klimat-kopia-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`, 'application/json', JSON.stringify({ app: 'klimat', v: 1, sensors, opt, wx, p })); };
+$('bkl').onclick = () => $('bkf').click();
+$('bkf').onchange = async () => { const f = $('bkf').files[0]; $('bkf').value = ''; if (!f) return;
+  try {
+    if (f.size > 60e6) throw 0; const b = JSON.parse(await f.text()); if (b.app !== 'klimat' || b.v !== 1 || !Array.isArray(b.sensors) || !Array.isArray(b.p)) throw 0;
+    if (demo) { demo = false; sensors = []; data = {}; }
+    const num = x => typeof x === 'number' && Number.isFinite(x), map = [], fresh = []; let skipped = 0;
+    b.sensors.forEach((x, n) => { const name = String(x?.name ?? '').slice(0, 24) || 'Czujnik'; let s = sensors.find(q => q.dev === x.dev) || sensors.find(q => q.id === x.id) || sensors.find(q => q.name === name && !map.includes(q));
+      if (!s) { if (sensors.length >= 3) { skipped++; return; } s = { id: 's' + (Date.now() + n), dev: String(x.dev ?? ''), name, c: [0, 1, 2].find(c => !sensors.some(q => q.c === c)) ?? 0, idx: 0, sync: 0 };
+        for (const k of ['tl', 'th', 'hl', 'hh', 'drop', 'k', 'idx', 'lt', 'lh', 'lm', 'la']) if (num(x[k])) s[k] = x[k]; else if (x[k] === null) s[k] = null;
+        if (x.fp && ['i', 'ts', 'tx', 'tn', 'hx', 'hn'].every(k => num(x.fp[k]))) s.fp = x.fp; sensors.push(s); fresh.push(s); }
+      map[n] = s; });
+    const out = []; for (const q of b.p) { if (!Array.isArray(q)) continue; const s = map[q[0]]; if (!s || !q.slice(1, 6).every(num) || q[2] < -60 || q[3] > 100 || q[2] > q[3] || q[4] < 0 || q[5] > 100 || q[1] > Date.now() + HOUR || data[s.id]?.has(q[1])) continue;
+      const r = { s: s.id, t: q[1], tn: q[2], tx: q[3], hn: q[4], hx: q[5] }; if (q[6]) r.hr = 1; out.push(r); }
+    await put(out); mcache.clear();
+    if (!wx && b.wx && num(b.wx.lat) && num(b.wx.lon)) setWx({ name: String(b.wx.name ?? '').slice(0, 60), lat: b.wx.lat, lon: b.wx.lon });
+    if (fresh.length && fresh.length === sensors.length && b.opt && ['hold', 'q0', 'q1'].every(k => num(b.opt[k]))) { opt = { hold: b.opt.hold, q0: b.opt.q0, q1: b.opt.q1 }; keep('klimat.opt', opt); NAT?.setOptions(JSON.stringify(opt)); }
+    save(); draw(); say(`Wczytano kopię. Nowych pomiarów: ${out.length.toLocaleString('pl-PL')}.${skipped ? ' Pominięto czujniki ponad limit trzech.' : ''}`); if (fresh.length) auto();
+  } catch { say('Nie udało się wczytać pliku. Wybierz kopię zapisaną w tej aplikacji.'); } };
 $('ref').onclick = refresh;
 $('wxb').onclick = () => { $('wq').value = wx && wx.name !== 'Twoja okolica' ? wx.name : ''; $('wo').hidden = !wx; $('wm').textContent = ''; $('wr2').textContent = ''; $('wx').showModal(); };
 $('wc').onclick = () => $('wx').close();
@@ -473,8 +530,7 @@ $('seg').onclick = e => { if (span(e.target)) { days = span(e.target); back = 0;
 $('prev').onclick = () => { back++; drawHist(); }; $('next').onclick = () => { back = Math.max(0, back - 1); drawHist(); };
 $('csv').onclick = () => { const rows = ['czas;czujnik;temp_min;temp_max;wilg_min;wilg_max'];
   for (const s of sensors) for (const p of [...(data[s.id] || new Map()).values()].sort((a, b) => a.t - b.t)) rows.push([new Date(p.t).toLocaleString('sv-SE'), '"' + s.name.replace(/"/g, '""') + '"', nf(p.tn), nf(p.tx), p.hn, p.hx].join(';'));
-  if (NAT) return NAT.saveCsv('\ufeff' + rows.join('\n'));
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' })); a.download = 'klimat.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  saveFile('klimat.csv', 'text/csv', '\ufeff' + rows.join('\n')); };
 $('bgb').onclick = () => NAT.battery(); $('bgw').onclick = () => NAT.addWidget();
 let opt = { hold: 60, q0: 1320, q1: 420 }; try { Object.assign(opt, JSON.parse(localStorage.getItem('klimat.opt') || '{}')); } catch {}
 const hm = m => m < 0 ? '' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'), mh = v => v ? +v.slice(0, 2) * 60 + +v.slice(3, 5) : -1;

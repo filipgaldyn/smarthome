@@ -42,21 +42,27 @@ public final class CheckJob extends JobService {
         js.schedule(new JobInfo.Builder(ID, new ComponentName(c, CheckJob.class)).setPeriodic(PERIOD).setPersisted(true).build());
     }
 
+    static boolean planned(Context c) { return c.getSystemService(JobScheduler.class).getPendingJob(ID) != null; }
+
     @Override public boolean onStartJob(JobParameters p) {
         BluetoothAdapter bt = getSystemService(BluetoothManager.class).getAdapter();
-        if (MainActivity.visible || bt == null || !MainActivity.allowed(this) || !bt.isEnabled()) return false;
+        String skip = MainActivity.visible ? "Pominięto: aplikacja była otwarta." : !MainActivity.allowed(this) ? "Pominięto: brak zgody na Bluetooth."
+                : bt == null || !bt.isEnabled() ? "Pominięto: Bluetooth wyłączony." : null;
+        if (skip != null) { Store.log(this, skip); return false; }
+        queue.clear();
         JSONArray a = Store.array(this, "sensors");
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             String mac = o == null ? "" : o.optString("dev");
             if (BluetoothAdapter.checkBluetoothAddress(mac)) { queue.add(mac); }
         }
+        if (queue.isEmpty()) { Store.log(this, "Pominięto: brak czujników."); return false; }
         params = p;
         new Thread(() -> { Weather.update(this); main.post(() -> { if (params == p) next(bt); }); }).start();
         return true;
     }
 
-    @Override public boolean onStopJob(JobParameters p) { queue.clear(); params = null; main.removeCallbacksAndMessages(null); if (current != null) current.close(); current = null; return false; }
+    @Override public boolean onStopJob(JobParameters p) { Store.log(this, "Android przerwał sprawdzanie."); queue.clear(); params = null; main.removeCallbacksAndMessages(null); if (current != null) current.close(); current = null; return false; }
 
     private void next(BluetoothAdapter bt) {
         String mac = queue.poll();
@@ -71,6 +77,7 @@ public final class CheckJob extends JobService {
     private void read(BluetoothAdapter bt, String mac, int tries) {
         final boolean[] over = {false};
         final Gatt[] g = {null};
+        final String[] why = {"nie odpowiada"};
         final java.util.function.Consumer<byte[]> end = data -> {
             if (over[0] || params == null) return;
             over[0] = true;
@@ -78,6 +85,7 @@ public final class CheckJob extends JobService {
             g[0].close();
             current = null;
             if (data != null) save(mac, new Store.Reading(data));
+            else if (tries <= 1) { JSONObject s = Store.sensor(this, mac); Store.log(this, (s == null ? mac : s.optString("name")) + ": " + why[0]); }
             // krótka przerwa, bo Android gubi się przy natychmiastowym kolejnym połączeniu
             main.postDelayed(() -> { if (params == null) return; if (data == null && tries > 1) read(bt, mac, tries - 1); else next(bt); }, 1500);
         };
@@ -86,7 +94,7 @@ public final class CheckJob extends JobService {
             @Override public void lost() { end.accept(null); }
         });
         main.postDelayed(() -> end.accept(null), LIMIT);
-        g[0].connect((ok, v) -> { if (!ok) { end.accept(null); return; } g[0].notify(Gatt.LIVE, true, (ok2, v2) -> { if (!ok2) end.accept(null); }); });
+        g[0].connect((ok, v) -> { if (!ok) { why[0] = v; end.accept(null); return; } g[0].notify(Gatt.LIVE, true, (ok2, v2) -> { if (!ok2) { why[0] = v2; end.accept(null); } }); });
     }
 
     private void save(String mac, Store.Reading r) {
@@ -98,6 +106,7 @@ public final class CheckJob extends JobService {
         Widget.refresh(this);
         JSONObject s = Store.sensor(this, mac);
         if (s == null) return;
+        Store.log(this, s.optString("name") + String.format(new Locale("pl"), ": %.1f °C, %d%%", r.temp, r.hum));
 
         Alerts.Input in = new Alerts.Input();
         in.tl = s.optDouble("tl"); in.th = s.optDouble("th"); in.hl = s.optDouble("hl"); in.hh = s.optDouble("hh");

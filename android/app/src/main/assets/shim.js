@@ -35,6 +35,6 @@
   };
   Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: {
     requestDevice: async () => dev(await call('pick')),
-    getDevices: async () => { try { return JSON.parse(localStorage.getItem('klimat.sensors') || '[]').map(s => dev(s.dev)); } catch { return []; } } } });
+    getDevices: async () => { try { return JSON.parse(localStorage.getItem('klimat.sensors') || '[]').filter(s => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(s.dev)).map(s => dev(s.dev)); } catch { return []; } } } });
   Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { N.screen(true); return { release: async () => N.screen(false) }; } } });
 })();

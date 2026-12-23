@@ -23,9 +23,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -58,7 +61,8 @@ public final class MainActivity extends Activity {
     private final Map<String, Gatt> links = new HashMap<>();
     private WebView web;
     private int pickId, locateId;
-    private String csv = "";
+    private String fileText = "";
+    private ValueCallback<Uri[]> chooser;
     private AlertDialog picker;
 
     static boolean allowed(Context c) { for (String p : bluetooth()) if (c.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false; return true; }
@@ -76,6 +80,14 @@ public final class MainActivity extends Activity {
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setTextZoom(100);
         web.setWebViewClient(new Client());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (chooser != null) chooser.onReceiveValue(null);
+                chooser = cb;
+                try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 5); return true; }
+                catch (RuntimeException e) { chooser = null; return false; }
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "KlimatNative");
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");
@@ -239,12 +251,15 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; } }
         @JavascriptInterface public void screen(boolean on) { main.post(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
         @JavascriptInterface public void battery() { main.post(() -> { try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))); } catch (RuntimeException ignored) { } }); }
-        @JavascriptInterface public void saveCsv(String text) { main.post(() -> { csv = text; startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv").putExtra(Intent.EXTRA_TITLE, "klimat.csv"), 3); }); }
+        @JavascriptInterface public void saveFile(String name, String mime, String text) { main.post(() -> { fileText = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name), 3); } catch (RuntimeException e) { Toast.makeText(MainActivity.this, "Brak aplikacji do zapisu plików", Toast.LENGTH_LONG).show(); } }); }
+        @JavascriptInterface public String log() { return Store.array(MainActivity.this, "log").toString(); }
+        @JavascriptInterface public String jobInfo() { return "{\"planned\":" + CheckJob.planned(MainActivity.this) + ",\"free\":" + getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()) + "}"; }
     }
 
     @Override protected void onActivityResult(int code, int result, Intent d) {
+        if (code == 5) { ValueCallback<Uri[]> cb = chooser; chooser = null; if (cb != null) cb.onReceiveValue(result == RESULT_OK && d != null && d.getData() != null ? new Uri[]{d.getData()} : null); return; }
         if (code != 3 || result != RESULT_OK || d == null || d.getData() == null) return;
-        try (OutputStream o = getContentResolver().openOutputStream(d.getData())) { o.write(csv.getBytes(StandardCharsets.UTF_8)); Toast.makeText(this, "Zapisano", Toast.LENGTH_SHORT).show(); }
+        try (OutputStream o = getContentResolver().openOutputStream(d.getData())) { o.write(fileText.getBytes(StandardCharsets.UTF_8)); Toast.makeText(this, "Zapisano", Toast.LENGTH_SHORT).show(); }
         catch (IOException | RuntimeException e) { Toast.makeText(this, "Nie udało się zapisać pliku", Toast.LENGTH_LONG).show(); }
     }
 
