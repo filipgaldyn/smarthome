@@ -52,7 +52,7 @@ public final class CheckJob extends JobService {
             if (BluetoothAdapter.checkBluetoothAddress(mac)) { queue.add(mac); }
         }
         params = p;
-        next(bt);
+        new Thread(() -> { Weather.update(this); main.post(() -> { if (params == p) next(bt); }); }).start();
         return true;
     }
 
@@ -115,12 +115,12 @@ public final class CheckJob extends JobService {
     }
 
     /** Średnią z 7 dni liczy strona z pełnej historii, a w tle tylko ją przesuwamy. */
-    private static double wall(SharedPreferences prefs, String mac, JSONObject s, Store.Reading r) {
+    private double wall(SharedPreferences prefs, String mac, JSONObject s, Store.Reading r) {
         double mean = s.optDouble("wall");
         long at = s.optLong("wat");
         if (Double.isNaN(mean)) return mean;
         if (prefs.getLong("wallAt:" + mac, 0) > at) { at = prefs.getLong("wallAt:" + mac, 0); mean = prefs.getFloat("wall:" + mac, (float) mean); }
-        mean = Alerts.drift(mean, Alerts.wall(r.temp, r.hum, s.optDouble("drop", 4)), Math.max(0, r.at - at));
+        mean = Alerts.drift(mean, Alerts.wall(r.temp, r.hum, Weather.drop(this, s, r.temp)), Math.max(0, r.at - at));
         prefs.edit().putFloat("wall:" + mac, (float) mean).putLong("wallAt:" + mac, r.at).apply();
         return mean;
     }

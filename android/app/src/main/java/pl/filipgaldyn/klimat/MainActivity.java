@@ -182,6 +182,10 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void call(int id, String m, String args) { main.post(() -> { try { run(id, m, new JSONArray(args)); } catch (JSONException | RuntimeException e) { reply(id, false, String.valueOf(e.getMessage())); } }); }
         @JavascriptInterface public void setSensors(String json) { Store.prefs(MainActivity.this).edit().putString("sensors", json).apply(); Widget.refresh(MainActivity.this); }
         @JavascriptInterface public void setOptions(String json) { Store.prefs(MainActivity.this).edit().putString("options", json).apply(); }
+        @JavascriptInterface public void setWeather(String json) {
+            android.content.SharedPreferences p = Store.prefs(MainActivity.this);
+            if (!json.equals(p.getString("weather", ""))) p.edit().putString("weather", json).remove("out").remove("outAt").apply();
+        }
         @JavascriptInterface public void latest(String mac, double t, int h, double at) { Store.setLatest(MainActivity.this, mac, t, h, (long) at); Widget.refresh(MainActivity.this); }
         @JavascriptInterface public void addWidget() { main.post(() -> {
             AppWidgetManager m = AppWidgetManager.getInstance(MainActivity.this);
@@ -209,9 +213,13 @@ public final class MainActivity extends Activity {
         return o.toByteArray();
     }
 
-    /** Pliki strony pochodzą z APK. Aplikacja nie ma dostępu do internetu. */
+    /** Pliki strony pochodzą z APK. Z internetu strona pobiera tylko pogodę. */
     private final class Client extends WebViewClient {
-        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            if (HOST.equals(r.getUrl().getHost())) return false;
+            if ("https".equals(r.getUrl().getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (RuntimeException ignored) { }
+            return true;
+        }
 
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             if (!HOST.equals(r.getUrl().getHost())) return null;
